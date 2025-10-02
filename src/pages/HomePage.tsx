@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Activity, Target, TrendingUp, Users, ChevronRight } from 'lucide-react';
 
 const images = [
+  '/public/image1.jpg',
+  '/public/image2.jpg',
   '/public/image3.jpg',
-  '/public/image4.jpg',
 ];
 
 const ImageCarousel: React.FC = () => {
@@ -17,7 +18,7 @@ const ImageCarousel: React.FC = () => {
   }, []);
 
   return (
-    <div className="carousel-container relative w-full min-h-screen overflow-hidden">
+    <div className="carousel-container relative w-full h-screen overflow-hidden">
       {images.map((image, index) => (
         <img
           key={image}
