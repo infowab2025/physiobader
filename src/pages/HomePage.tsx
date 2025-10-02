@@ -1,4 +1,64 @@
+import React, { useState, useEffect } from 'react';
 import { Activity, Target, TrendingUp, Users, ChevronRight } from 'lucide-react';
+
+const images = [
+  '/public/image3.jpg',
+  '/public/image4.jpg',
+];
+
+const ImageCarousel: React.FC = () => {
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % images.length);
+    }, 5000); // Change image every 5 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="carousel-container relative w-full min-h-screen overflow-hidden">
+      {images.map((image, index) => (
+        <img
+          key={image}
+          src={image}
+          alt={`Carousel Image ${index + 1}`}
+          className={`carousel-image absolute top-0 left-0 w-full h-full object-cover transition-opacity duration-1000 ${
+            index === currentImageIndex ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      ))}
+      <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="mb-8 inline-block">
+            <div className="inline-flex items-center space-x-2 bg-red-950 bg-opacity-50 border border-red-800 rounded-full px-6 py-2 backdrop-blur-sm">
+              <Users className="w-4 h-4 text-red-500" />
+              <span className="text-red-400 text-sm font-medium">Centre d'Excellence</span>
+            </div>
+          </div>
+
+          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white leading-tight">
+            Physio Bader
+            <span className="block text-red-600 mt-2">Performance Physique</span>
+          </h1>
+
+          <p className="text-xl md:text-2xl text-gray-300 mb-4 max-w-3xl mx-auto font-light">
+            Science, Santé, Excellence
+          </p>
+
+          <p className="text-lg text-gray-400 mb-12 max-w-2xl mx-auto">
+            Découvrez le centre où physiothérapie de pointe et performance sportive se rencontrent
+          </p>
+
+          <button className="group bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-lg text-lg font-semibold transition-all duration-300 transform hover:scale-105 hover:shadow-xl hover:shadow-red-900/50 inline-flex items-center space-x-2">
+            <span>Réservez votre bilan personnalisé</span>
+            <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default function HomePage() {
   const services = [
@@ -32,38 +92,7 @@ export default function HomePage() {
 
   return (
     <div className="pt-20">
-      <section className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-black via-gray-900 to-black overflow-hidden">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMzLjMxNCAwIDYgMi42ODYgNiA2cy0yLjY4NiA2LTYgNi02LTIuNjg2LTYtNiAyLjY4Ni02IDYtNnptMCAxOGMzLjMxNCAwIDYgMi42ODYgNiA2cy0yLjY4NiA2LTYgNi02LTIuNjg2LTYtNiAyLjY4Ni02IDYtNnptLTE4IDBjMy4zMTQgMCA2IDIuNjg2IDYgNnMtMi42ODYgNi02IDYtNi0yLjY4Ni02LTYgMi42ODYtNiA2LTZ6IiBzdHJva2U9IiNCODAwMDAiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjEiLz48L2c+PC9zdmc+')] opacity-20"></div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="mb-8 inline-block">
-            <div className="inline-flex items-center space-x-2 bg-red-950 bg-opacity-50 border border-red-800 rounded-full px-6 py-2 backdrop-blur-sm">
-              <Users className="w-4 h-4 text-red-500" />
-              <span className="text-red-400 text-sm font-medium">Centre d'Excellence</span>
-            </div>
-          </div>
-
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white leading-tight">
-            Physio Bader
-            <span className="block text-red-600 mt-2">Performance Physique</span>
-          </h1>
-
-          <p className="text-xl md:text-2xl text-gray-300 mb-4 max-w-3xl mx-auto font-light">
-            Science, Santé, Excellence
-          </p>
-
-          <p className="text-lg text-gray-400 mb-12 max-w-2xl mx-auto">
-            Découvrez le centre où physiothérapie de pointe et performance sportive se rencontrent
-          </p>
-
-          <button className="group bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-lg text-lg font-semibold transition-all duration-300 transform hover:scale-105 hover:shadow-xl hover:shadow-red-900/50 inline-flex items-center space-x-2">
-            <span>Réservez votre bilan personnalisé</span>
-            <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </button>
-        </div>
-
-        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black to-transparent"></div>
-      </section>
+      <ImageCarousel />
 
       <section className="py-24 bg-black">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
