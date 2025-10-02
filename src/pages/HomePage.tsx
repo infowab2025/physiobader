@@ -21,12 +21,10 @@ const ImageCarousel: React.FC = () => {
     <div className="carousel-container relative w-full h-screen overflow-hidden">
       {images.map((image, index) => (
         <img
-          key={image}
+          key={index}
           src={image}
-          alt={`Carousel Image ${index + 1}`}
-          className={`carousel-image absolute top-0 left-0 w-full h-full object-cover transition-opacity duration-1000 ${
-            index === currentImageIndex ? 'opacity-100' : 'opacity-0'
-          }`}
+          alt="Physiotherapy Clinic"
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${index === currentImageIndex ? 'opacity-100' : 'opacity-0'}`}
         />
       ))}
       <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
