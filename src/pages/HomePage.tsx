@@ -1,0 +1,115 @@
+import { Activity, Target, TrendingUp, Users, ChevronRight } from 'lucide-react';
+
+export default function HomePage() {
+  const services = [
+    {
+      icon: <Activity className="w-8 h-8" />,
+      title: 'Performance sportive',
+      description: 'Préparation physique personnalisée, suivi des athlètes'
+    },
+    {
+      icon: <Target className="w-8 h-8" />,
+      title: 'Physiothérapie & rééducation',
+      description: 'Soins, récupération et retour au sport'
+    },
+    {
+      icon: <TrendingUp className="w-8 h-8" />,
+      title: 'Innovation & diagnostic',
+      description: 'Tests biomécaniques, analyse corporelle, suivi digital'
+    }
+  ];
+
+  const testimonials = [
+    {
+      text: "Grâce à Physio Bader, j'ai retrouvé ma puissance après blessure",
+      author: 'Athlète professionnel'
+    },
+    {
+      text: "Un centre d'exception où science et performance se rencontrent",
+      author: 'Coach sportif'
+    }
+  ];
+
+  return (
+    <div className="pt-20">
+      <section className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-black via-gray-900 to-black overflow-hidden">
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMzLjMxNCAwIDYgMi42ODYgNiA2cy0yLjY4NiA2LTYgNi02LTIuNjg2LTYtNiAyLjY4Ni02IDYtNnptMCAxOGMzLjMxNCAwIDYgMi42ODYgNiA2cy0yLjY4NiA2LTYgNi02LTIuNjg2LTYtNiAyLjY4Ni02IDYtNnptLTE4IDBjMy4zMTQgMCA2IDIuNjg2IDYgNnMtMi42ODYgNi02IDYtNi0yLjY4Ni02LTYgMi42ODYtNiA2LTZ6IiBzdHJva2U9IiNCODAwMDAiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjEiLz48L2c+PC9zdmc+')] opacity-20"></div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="mb-8 inline-block">
+            <div className="inline-flex items-center space-x-2 bg-red-950 bg-opacity-50 border border-red-800 rounded-full px-6 py-2 backdrop-blur-sm">
+              <Users className="w-4 h-4 text-red-500" />
+              <span className="text-red-400 text-sm font-medium">Centre d'Excellence</span>
+            </div>
+          </div>
+
+          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white leading-tight">
+            Physio Bader
+            <span className="block text-red-600 mt-2">Performance Physique</span>
+          </h1>
+
+          <p className="text-xl md:text-2xl text-gray-300 mb-4 max-w-3xl mx-auto font-light">
+            Science, Santé, Excellence
+          </p>
+
+          <p className="text-lg text-gray-400 mb-12 max-w-2xl mx-auto">
+            Découvrez le centre où physiothérapie de pointe et performance sportive se rencontrent
+          </p>
+
+          <button className="group bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-lg text-lg font-semibold transition-all duration-300 transform hover:scale-105 hover:shadow-xl hover:shadow-red-900/50 inline-flex items-center space-x-2">
+            <span>Réservez votre bilan personnalisé</span>
+            <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black to-transparent"></div>
+      </section>
+
+      <section className="py-24 bg-black">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">Notre Vision</h2>
+            <p className="text-xl text-gray-400 max-w-4xl mx-auto leading-relaxed">
+              Repousser les limites humaines grâce à l'alliance de la science, du mouvement et de l'innovation.
+              Chez Physio Bader, chaque athlète, chaque patient et chaque sportif amateur bénéficie d'un
+              accompagnement sur-mesure.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            {services.map((service, index) => (
+              <div
+                key={index}
+                className="group bg-gradient-to-br from-gray-900 to-black border border-gray-800 hover:border-red-600 rounded-xl p-8 transition-all duration-300 hover:transform hover:scale-105 hover:shadow-2xl hover:shadow-red-900/20"
+              >
+                <div className="w-16 h-16 bg-red-600 bg-opacity-10 rounded-lg flex items-center justify-center mb-6 text-red-500 group-hover:bg-red-600 group-hover:text-white transition-all duration-300">
+                  {service.icon}
+                </div>
+                <h3 className="text-xl font-bold text-white mb-3">{service.title}</h3>
+                <p className="text-gray-400 leading-relaxed">{service.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-24 bg-gradient-to-br from-red-950 via-gray-900 to-black">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-4xl md:text-5xl font-bold text-white mb-12 text-center">Témoignages</h2>
+
+          <div className="grid md:grid-cols-2 gap-8">
+            {testimonials.map((testimonial, index) => (
+              <div
+                key={index}
+                className="bg-black bg-opacity-40 backdrop-blur-sm border border-red-900 rounded-xl p-8 hover:border-red-600 transition-all duration-300"
+              >
+                <p className="text-xl text-gray-300 mb-4 italic leading-relaxed">"{testimonial.text}"</p>
+                <p className="text-red-500 font-semibold">— {testimonial.author}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
