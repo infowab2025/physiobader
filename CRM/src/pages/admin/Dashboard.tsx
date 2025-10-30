@@ -18,7 +18,8 @@ import {
   Globe,
   Wrench,
   MessageSquare,
-  Shield
+  Shield,
+  Stethoscope
 } from 'lucide-react';
 
 // Import components (to be created)
@@ -56,6 +57,7 @@ const AdminDashboardHome: React.FC = () => {
       value: '5',
       change: '+1',
       trend: 'up',
+      icon: Stethoscope,
       color: 'bg-purple-500'
     },
     {

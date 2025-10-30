@@ -18,7 +18,7 @@ import {
   Download,
   Eye
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Patient {
@@ -188,6 +188,7 @@ export const PatientManagement: React.FC = () => {
     e.preventDefault();
     try {
       // Simulation de création
+      // await apiClient.post('/patients', newPatient);
       toast.success('Patient créé avec succès');
       setShowCreateModal(false);
       setNewPatient({
