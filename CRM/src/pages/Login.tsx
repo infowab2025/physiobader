@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Lock, AlertCircle, Stethoscope, Eye, EyeOff } from 'lucide-react';
-import logo from '../../public/imagephysio.png';
+import logo from '../public/imagephysio.png';
 
 interface LoginForm {
   email: string;
