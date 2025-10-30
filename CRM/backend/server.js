@@ -58,7 +58,30 @@ app.use('/uploads', express.static('uploads'));
 
 // Request logging middleware
 app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+  const oldWrite = res.write;
+  const oldEnd = res.end;
+
+  const chunks = [];
+
+  res.write = (...restArgs) => {
+    chunks.push(Buffer.from(restArgs[0]));
+    oldWrite.apply(res, restArgs);
+  };
+
+  res.end = (...restArgs) => {
+    if (restArgs[0]) {
+      chunks.push(Buffer.from(restArgs[0]));
+    }
+    const body = Buffer.concat(chunks).toString('utf8');
+
+    console.log(
+      `[${new Date().toISOString()}] ${req.method} ${req.path} - Status: ${res.statusCode} - Response: ${body}`
+    );
+
+    oldEnd.apply(res, restArgs);
+  };
+
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} - Body: ${JSON.stringify(req.body)}`);
   next();
 });
 
