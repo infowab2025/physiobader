@@ -25,19 +25,20 @@ app.use(helmet({
 }));
 
 // CORS configuration
-// CORS configuration
 app.use(cors({
   origin: [
     'http://localhost:5173',
     'http://localhost:9000',
     'http://127.0.0.1:5173',
     'http://35.180.66.192:9000',
-    'http://35.180.66.192'
+    'http://35.180.66.192',
+    'http://35.180.66.192:5173' // ← AJOUTER CETTE LIGNE
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
+
 
 // Rate limiting
 const limiter = rateLimit({
@@ -448,10 +449,11 @@ app.use('*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 9000;
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔗 API Base URL: http://localhost:${PORT}/api`);
+  console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
+  console.log(`🌐 Accessible from: http://35.180.66.192:${PORT}/api`);
   console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
 });
 
