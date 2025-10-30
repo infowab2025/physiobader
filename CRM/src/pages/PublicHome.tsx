@@ -1,5 +1,5 @@
 import React from 'react';
-import logo from '../../public/imagephysio.png';
+import logo from '../public/imagephysio.png';
 import { Link } from 'react-router-dom';
 import { 
   Heart, 
@@ -11,7 +11,6 @@ import {
   ArrowRight,
   Star,
   CheckCircle,
-  Stethoscope,
   Clock,
   Shield,
   Activity,
@@ -26,7 +25,6 @@ const iconMap = {
   Heart,
   Award,
   Users,
-  Stethoscope,
   Activity,
   Droplet,
   Snowflake,
