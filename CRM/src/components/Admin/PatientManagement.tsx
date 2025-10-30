@@ -89,14 +89,20 @@ export const PatientManagement: React.FC = () => {
   });
 
   useEffect(() => {
-    fetchPatients();
-    fetchKines();
-    fetchDoctors();
+    const fetchAll = async () => {
+      setLoading(true);
+      await Promise.all([
+        fetchPatients(),
+        fetchKines(),
+        fetchDoctors()
+      ]);
+      setLoading(false);
+    }
+    fetchAll();
   }, []);
 
   const fetchPatients = async () => {
     try {
-      setLoading(true);
       const response = await apiClient.get('/users?role=patient');
       const patientData = response.data;
       if (Array.isArray(patientData)) {
@@ -108,15 +114,20 @@ export const PatientManagement: React.FC = () => {
       }
     } catch (error) {
       toast.error('Erreur lors du chargement des patients');
-    } finally {
-      setLoading(false);
     }
   };
 
   const fetchKines = async () => {
     try {
       const response = await apiClient.get('/users?role=kine');
-      setKines(response.data);
+      const kineData = response.data;
+      if (Array.isArray(kineData)) {
+        setKines(kineData);
+      } else if (kineData && Array.isArray(kineData.users)) {
+        setKines(kineData.users);
+      } else {
+        setKines([]);
+      }
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
     }
@@ -125,7 +136,14 @@ export const PatientManagement: React.FC = () => {
   const fetchDoctors = async () => {
     try {
       const response = await apiClient.get('/users?role=doctor');
-      setDoctors(response.data);
+      const doctorData = response.data;
+      if (Array.isArray(doctorData)) {
+        setDoctors(doctorData);
+      } else if (doctorData && Array.isArray(doctorData.users)) {
+        setDoctors(doctorData.users);
+      } else {
+        setDoctors([]);
+      }
     } catch (error) {
       console.error('Erreur lors du chargement des médecins');
     }
