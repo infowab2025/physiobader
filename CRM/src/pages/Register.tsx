@@ -37,6 +37,7 @@ export const Register: React.FC = () => {
   const watchPassword = watch('password');
 
   const onSubmit = async (data: RegisterForm) => {
+    console.log(`📝 Registration attempt for ${data.role} with email:`, data.email);
     if (data.password !== data.confirmPassword) {
       setError('confirmPassword', { message: 'Les mots de passe ne correspondent pas' });
       return;
@@ -46,12 +47,14 @@ export const Register: React.FC = () => {
       setIsLoading(true);
       const { confirmPassword, ...userData } = data;
       await registerUser(userData);
+      console.log('✅ Registration successful for email:', data.email);
       
       // Redirect based on user role
       const dashboardPath = data.role === 'kine' ? '/kine' : 
                            data.role === 'doctor' ? '/doctor' : '/patient';
       navigate(dashboardPath);
     } catch (error: any) {
+      console.error('❌ Registration error for email:', data.email, error);
       setError('root', { message: error.message });
     } finally {
       setIsLoading(false);

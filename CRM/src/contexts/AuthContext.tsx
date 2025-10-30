@@ -86,18 +86,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const checkAuth = async () => {
+      console.log('🔄 AuthContext: Checking for existing token...');
       const storedToken = localStorage.getItem('token');
       
       if (storedToken) {
         try {
           const response = await apiClient.get('/auth/me');
+          console.log('✅ AuthContext: Token valid for', response.data.user.email);
           setUser(response.data.user);
           setToken(storedToken);
         } catch (error: any) {
+          console.error('❌ AuthContext: Token check failed', error);
           localStorage.removeItem('token');
           setToken(null);
           setUser(null);
         }
+      } else {
+        console.log('🤷 AuthContext: No token found.');
       }
       setIsLoading(false);
     };
@@ -106,12 +111,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string) => {
+    console.log('🔐 AuthContext: Login attempt for', email);
     try {
       setIsLoading(true);
       
       const response = await apiClient.post('/auth/login', { email, password });
       const { token: newToken, user: userData } = response.data;
       
+      console.log('✅ AuthContext: Login successful for', userData.email, 'with role', userData.role);
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(userData);
@@ -120,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || 'Erreur de connexion';
       
+      console.error('❌ AuthContext: Login error for', email, error);
       localStorage.removeItem('token');
       setToken(null);
       setUser(null);
@@ -132,12 +140,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (userData: RegisterData) => {
+    console.log('📝 AuthContext: Register attempt for', userData.email, 'with role', userData.role);
     try {
       setIsLoading(true);
       
       const response = await apiClient.post('/auth/register', userData);
       const { token: newToken, user: newUser } = response.data;
       
+      console.log('✅ AuthContext: Register successful for', newUser.email, 'with role', newUser.role);
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(newUser);
@@ -146,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error: any) {
       const message = error.response?.data?.message || error.message || 'Erreur lors de la création du compte';
       
+      console.error('❌ AuthContext: Register error for', userData.email, error);
       localStorage.removeItem('token');
       setToken(null);
       setUser(null);
@@ -158,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    console.log('👋 AuthContext: Logout for', user?.email);
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);

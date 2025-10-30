@@ -24,12 +24,14 @@ export const Login: React.FC = () => {
   } = useForm<LoginForm>();
 
   const onSubmit = async (data: LoginForm) => {
+    console.log('🔐 Login attempt with email:', data.email);
     try {
       setIsLoading(true);
       await login(data.email, data.password);
-      
+      console.log('✅ Login successful for email:', data.email);
       // Navigation will be handled by the auth context and App component
     } catch (error: any) {
+      console.error('❌ Login error for email:', data.email, error);
       setError('root', { message: error.message });
     } finally {
       setIsLoading(false);
