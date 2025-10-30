@@ -96,7 +96,7 @@ export const PublicHome: React.FC = () => {
   const statsContent = getContentBySection('stats');
   
   const featuredServices = getFeaturedServices();
-  const siteName = settings?.siteName || 'SportPhysiobader';
+  const siteName = 'PhysioBader';
   const tagline = settings?.tagline || 'Centre de Kinésithérapie et Bien-être';
 
   return (
@@ -137,15 +137,7 @@ export const PublicHome: React.FC = () => {
             
             <div className="hidden lg:block">
               <div className="relative">
-                <div className="w-96 h-96 bg-white/10 rounded-full flex items-center justify-center backdrop-blur-sm">
-                  <img src={logo} alt="physiobader Logo" className="h-12" />
-                </div>
-                <div className="absolute -top-4 -right-4 w-24 h-24 bg-accent-500 rounded-full flex items-center justify-center">
-                  <Heart className="w-12 h-12 text-white" />
-                </div>
-                <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-green-500 rounded-full flex items-center justify-center">
-                  <Users className="w-10 h-10 text-white" />
-                </div>
+                  <img src={logo} alt="physiobader Logo" className="h-max" />
               </div>
             </div>
           </div>

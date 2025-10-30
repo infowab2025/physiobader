@@ -1,4 +1,3 @@
-import React from 'react';
 import { 
   Heart, 
   Activity, 
@@ -10,6 +9,7 @@ import {
   Clock,
   Euro
 } from 'lucide-react';
+import logo from '../public/logo.jpeg';
 import { useSiteContent } from '../hooks/useSiteContent';
 
 const iconMap = {
@@ -60,6 +60,7 @@ export const Services: React.FC = () => {
       <section className="bg-primary-600 text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
+            <img src={logo} alt="physiobader Logo" className="h-16 mx-auto mb-4" />
             <h1 className="text-4xl md:text-5xl font-bold mb-4">
               Nos Services
             </h1>

@@ -55,11 +55,11 @@ export const Login: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <div className="mx-auto h-16 w-16 bg-primary-500 rounded-full flex items-center justify-center shadow-lg">
+          <div className="mx-auto h-16 w-16  rounded-full flex items-center justify-center shadow-lg">
             <img src={logo} alt="physiobader Logo" className="h-12" />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-secondary-900">
-            Connexion à SportPhysiobader CRM
+           Physiobader CRM
           </h2>
           <p className="mt-2 text-sm text-secondary-600">
             Accédez à votre espace professionnel

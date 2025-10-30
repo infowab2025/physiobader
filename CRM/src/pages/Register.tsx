@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Lock, Mail, Phone, AlertCircle, UserCheck, Users } from 'lucide-react';
+import logo from '../public/logo.jpeg';
 
 interface RegisterForm {
   firstName: string;
