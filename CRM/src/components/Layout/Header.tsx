@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, LogOut, Menu, X, Stethoscope } from 'lucide-react';
+import { User, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import logo from '../../public/logo.jpeg';
 interface HeaderProps {
@@ -104,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({ isPublic = false }) => {
         <div className="flex justify-between items-center h-16">
           <Link to={getDashboardPath()} className="flex items-center space-x-2">
             <div className="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
-              <Stethoscope className="w-5 h-5 text-white" />
+              <img src={logo} alt="physiobader Logo" className="h-12" />
             </div>
             <span className="text-xl font-bold text-primary-500">SportPhysiobader</span>
           </Link>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../contexts/AuthContext';
-import { User, Lock, Mail, Phone, Stethoscope, AlertCircle, UserCheck, Users } from 'lucide-react';
+import { User, Lock, Mail, Phone, AlertCircle, UserCheck, Users } from 'lucide-react';
 
 interface RegisterForm {
   firstName: string;
@@ -66,7 +66,7 @@ export const Register: React.FC = () => {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mx-auto h-16 w-16 bg-primary-500 rounded-full flex items-center justify-center">
-            <Stethoscope className="h-8 w-8 text-white" />
+            <img src={logo} alt="physiobader Logo" className="h-12" />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-secondary-900">
             Créer un compte
@@ -140,7 +140,7 @@ export const Register: React.FC = () => {
                       : 'border-gray-300 hover:border-gray-400'
                   }`}>
                     <div className="text-center">
-                      <Stethoscope className="w-5 h-5 mx-auto mb-1" />
+                      <img src={logo} alt="physiobader Logo" className="h-12" />
                       <span className="text-xs font-medium">Médecin</span>
                     </div>
                   </div>

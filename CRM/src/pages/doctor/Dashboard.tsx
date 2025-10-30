@@ -7,7 +7,6 @@ import {
   Upload,
   MessageSquare,
   Settings,
-  Stethoscope,
   Calendar,
   CheckCircle,
   Clock,

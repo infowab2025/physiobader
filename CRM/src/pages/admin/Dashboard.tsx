@@ -16,7 +16,6 @@ import {
   Home,
   Bell,
   Globe,
-  Stethoscope,
   Wrench,
   MessageSquare,
   Shield

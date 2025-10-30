@@ -12,7 +12,6 @@ import {
   ClipboardList,
   FileText,
   History,
-  Stethoscope,
   DollarSign,
   Home,
   Bell,
@@ -35,7 +34,6 @@ const adminMenuItems = [
   { icon: Shield, label: 'Guide d\'utilisation', path: '/admin/guide' },
   { icon: Users, label: 'Gestion Patients', path: '/admin/patients' },
   { icon: UserCheck, label: 'Gestion Kinés', path: '/admin/kines' },
-  { icon: Stethoscope, label: 'Gestion Médecins', path: '/admin/doctors' },
   { icon: Wrench, label: 'Matériel', path: '/admin/equipment' },
   { icon: Calendar, label: 'Planning Global', path: '/admin/planning' },
   { icon: FileText, label: 'Demandes Ordonnance', path: '/admin/ordonnance-requests' },
@@ -124,7 +122,7 @@ export const Sidebar: React.FC = () => {
       <div className="p-4">
         <div className="flex items-center space-x-3 mb-8">
           <div className="w-10 h-10 bg-primary-500 rounded-lg flex items-center justify-center">
-            <Stethoscope className="w-6 h-6 text-white" />
+            <img src={logo} alt="physiobader Logo" className="h-12" />
           </div>
           <div>
             <h2 className="font-semibold text-secondary-900">SportPhysiobader CRM</h2>

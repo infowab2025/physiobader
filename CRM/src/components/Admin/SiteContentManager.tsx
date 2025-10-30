@@ -98,7 +98,7 @@ const categoryLabels = {
 };
 
 const iconOptions = [
-  'Heart', 'Activity', 'Droplet', 'Snowflake', 'Sparkles', 'Zap', 'Users', 'Stethoscope'
+  'Heart', 'Activity', 'Droplet', 'Snowflake', 'Sparkles', 'Zap', 'Users'
 ];
 
 const colorOptions = [
