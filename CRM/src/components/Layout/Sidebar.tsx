@@ -27,6 +27,7 @@ import {
   User,
   Upload
 } from 'lucide-react';
+import logo from '../../public/imagephysio.png';
 import { useAuth } from '../../contexts/AuthContext';
 
 const adminMenuItems = [
