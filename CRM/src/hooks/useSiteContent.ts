@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { apiClient } from '../contexts/AuthContext';
 
 interface SiteContent {
   _id?: string;
@@ -88,9 +88,9 @@ export const useSiteContent = () => {
       setError(null);
       
       const [contentRes, servicesRes, settingsRes] = await Promise.all([
-        axios.get('/site/content'),
-        axios.get('/site/services'),
-        axios.get('/site/settings')
+        apiClient.get('/site/content'),
+        apiClient.get('/site/services'),
+        apiClient.get('/site/settings')
       ]);
       
       // Ensure contents is always an array

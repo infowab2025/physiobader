@@ -37,9 +37,9 @@ interface RegisterData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Configure axios defaults
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9000/';
 console.log(API_URL);
-const apiClient = axios.create({
+export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 10000,
   headers: {
@@ -49,7 +49,7 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use(
   (config) => {
-    console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.url}`);
+    console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -64,7 +64,7 @@ apiClient.interceptors.request.use(
 
 apiClient.interceptors.response.use(
   (response) => {
-    console.log(`✅ Received response from ${response.config.method?.toUpperCase()} ${response.config.url} with status ${response.status}`);
+    console.log(`✅ Received response from ${response.config.method?.toUpperCase()} ${response.config.baseURL}${response.config.url} with status ${response.status}`);
     return response;
   },
   (error) => {

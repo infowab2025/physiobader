@@ -75,13 +75,13 @@ app.use((req, res, next) => {
     const body = Buffer.concat(chunks).toString('utf8');
 
     console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.path} - Status: ${res.statusCode} - Response: ${body}`
+      `[${new Date().toISOString()}] ${req.method} ${req.protocol}://${req.get('host')}${req.originalUrl} - Status: ${res.statusCode} - Response: ${body}`
     );
 
     oldEnd.apply(res, restArgs);
   };
 
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} - Body: ${JSON.stringify(req.body)}`);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.protocol}://${req.get('host')}${req.originalUrl} - Body: ${JSON.stringify(req.body)}`);
   next();
 });
 
