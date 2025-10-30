@@ -10,7 +10,7 @@ import {
   Filter,
   Download
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppointment } from '../../contexts/AppointmentContext';
@@ -83,9 +83,9 @@ export const AppointmentCalendar: React.FC = () => {
   const fetchModalData = async () => {
     try {
       const [patientsRes, kinesRes, servicesRes] = await Promise.all([
-        axios.get('/users?role=patient&limit=1000'),
-        axios.get('/users/role/kines'),
-        axios.get('/services')
+        apiClient.get('/users?role=patient&limit=1000'),
+        apiClient.get('/users/role/kines'),
+        apiClient.get('/services')
       ]);
       setPatients(patientsRes.data.users || []);
       setKines(kinesRes.data || []);
@@ -98,7 +98,7 @@ export const AppointmentCalendar: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('/appointments', newAppointment);
+      await apiClient.post('/appointments', newAppointment);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       setNewAppointment({
@@ -120,7 +120,7 @@ export const AppointmentCalendar: React.FC = () => {
       const startDate = getViewStartDate();
       const endDate = getViewEndDate();
       
-      const response = await axios.get('/appointments', {
+      const response = await apiClient.get('/appointments', {
         params: {
           startDate: startDate.toISOString().split('T')[0],
           endDate: endDate.toISOString().split('T')[0],
