@@ -38,7 +38,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Configure axios defaults
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:9000/api';
-
+console.log(API_URL);
 const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 10000,
@@ -49,6 +49,7 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use(
   (config) => {
+    console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.url}`);
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -56,13 +57,18 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
+    console.error('❌ Request error:', error);
     return Promise.reject(error);
   }
 );
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.log(`✅ Received response from ${response.config.method?.toUpperCase()} ${response.config.url} with status ${response.status}`);
+    return response;
+  },
   (error) => {
+    console.error('❌ Response error:', error.message);
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
       window.location.href = '/login';
