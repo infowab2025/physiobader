@@ -5,6 +5,7 @@ import ServicesPage from './pages/ServicesPage';
 import InstallationsPage from './pages/InstallationsPage';
 import ProgramsPage from './pages/ProgramsPage';
 import ContactPage from './pages/ContactPage';
+import LogicielPage from './pages/LogicielPage';
 import Navigation from './components/Navigation';
 
 function App() {
@@ -24,6 +25,8 @@ function App() {
         return <ProgramsPage />;
       case 'contact':
         return <ContactPage />;
+      case 'logiciel':
+        return <LogicielPage />;
       default:
         return <HomePage />;
     }

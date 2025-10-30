@@ -1,0 +1,440 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+require('dotenv').config();
+
+const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
+const appointmentRoutes = require('./routes/appointments');
+const serviceRoutes = require('./routes/services');
+const paymentRoutes = require('./routes/payments');
+const sessionRoutes = require('./routes/sessions');
+const reportRoutes = require('./routes/reports');
+const roomRoutes = require('./routes/rooms');
+const siteRoutes = require('./routes/site');
+
+const app = express();
+
+// Security middleware
+app.use(helmet({
+  crossOriginEmbedderPolicy: false,
+  contentSecurityPolicy: false
+}));
+
+// CORS configuration
+app.use(cors({
+  origin: [
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:3000'
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+}));
+
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1000, // Increased for development
+  message: 'Too many requests from this IP',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(limiter);
+
+// Body parsing middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Static files
+app.use('/uploads', express.static('uploads'));
+
+// Request logging middleware
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+  next();
+});
+
+// Database connection with fallback to in-memory MongoDB
+async function connectDatabase() {
+  try {
+    console.log('🔄 Connecting to database...');
+    
+    // Try to connect to provided MongoDB URI first
+    if (process.env.MONGODB_URI && process.env.MONGODB_URI !== 'mongodb://localhost:27017/kinecare') {
+      try {
+        await mongoose.connect(process.env.MONGODB_URI, {
+          useNewUrlParser: true,
+          useUnifiedTopology: true,
+          serverSelectionTimeoutMS: 5000
+        });
+        console.log('✅ MongoDB connected successfully (external)');
+        return;
+      } catch (externalError) {
+        console.log('⚠️  External MongoDB connection failed, trying in-memory...');
+      }
+    }
+    
+    // Fallback to in-memory MongoDB for development
+    console.log('🚀 Starting in-memory MongoDB server...');
+    const mongod = await MongoMemoryServer.create({
+      instance: {
+        port: 27017,
+        dbName: 'kinecare'
+      }
+    });
+    const uri = mongod.getUri();
+    
+    await mongoose.connect(uri, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true
+    });
+    
+    console.log('✅ MongoDB connected successfully (in-memory)');
+    console.log('⚠️  Using in-memory database - data will not persist between restarts');
+    
+    // Auto-seed data for development
+    await seedInitialData();
+    
+  } catch (err) {
+    console.error('❌ MongoDB connection error:', err.message);
+    process.exit(1);
+  }
+}
+
+// Seed initial data
+async function seedInitialData() {
+  try {
+    const User = require('./models/User');
+    const Service = require('./models/Service');
+    const SiteSettings = require('./models/SiteSettings');
+    const SiteContent = require('./models/SiteContent');
+    const PublicService = require('./models/PublicService');
+    
+    // Check if data already exists
+    const existingUsers = await User.countDocuments();
+    if (existingUsers > 0) {
+      console.log('📊 Database already seeded');
+      return;
+    }
+    
+    console.log('🌱 Seeding initial data...');
+    
+    // Create admin user
+    const admin = new User({
+      firstName: 'Admin',
+      lastName: 'KinéCare',
+      email: 'admin@kinecare.com',
+      password: 'admin123',
+      role: 'admin',
+      phone: '+212 6 12 34 56 78',
+      isActive: true
+    });
+    await admin.save();
+    
+    // Create kine user
+    const kine = new User({
+      firstName: 'Ahmed',
+      lastName: 'Benali',
+      email: 'ahmed@kinecare.com',
+      password: 'kine123',
+      role: 'kine',
+      phone: '+212 6 11 22 33 44',
+      specialization: 'Rééducation et Drainage',
+      commissionRate: 20,
+      isActive: true,
+      isAvailable: true
+    });
+    await kine.save();
+    
+    // Create patient user
+    const patient = new User({
+      firstName: 'Fatima',
+      lastName: 'Zahra',
+      email: 'fatima@example.com',
+      password: 'patient123',
+      role: 'patient',
+      phone: '+212 6 99 88 77 66',
+      address: 'Casablanca, Maroc',
+      birthDate: new Date('1985-03-15'),
+      isActive: true
+    });
+    await patient.save();
+    
+    // Create some services
+    const services = [
+      {
+        name: 'Rééducation 1 Membre',
+        category: 'reeducation',
+        description: 'Rééducation fonctionnelle d\'un membre',
+        price: 150.00,
+        duration: 45,
+        commissionRate: 20,
+        isActive: true
+      },
+      {
+        name: 'HydraFacial',
+        category: 'soins_visage',
+        description: 'Soin du visage hydratant et purifiant',
+        price: 500.00,
+        duration: 60,
+        commissionRate: 10,
+        isActive: true
+      },
+      {
+        name: 'Cryothérapie',
+        category: 'cryotherapie',
+        description: 'Séance de cryothérapie corps entier',
+        price: 400.00,
+        duration: 15,
+        commissionRate: 15,
+        isActive: true
+      }
+    ];
+    
+    await Service.insertMany(services);
+
+    // Create public services for site vitrine
+    const publicServices = [
+      {
+        name: 'Rééducation Complète',
+        slug: 'reeducation-complete',
+        category: 'reeducation',
+        shortDescription: 'Rééducation fonctionnelle personnalisée pour retrouver votre mobilité',
+        fullDescription: 'Notre programme de rééducation combine techniques manuelles et exercices thérapeutiques pour une récupération optimale.',
+        benefits: ['Récupération rapide', 'Suivi personnalisé', 'Techniques modernes'],
+        price: 150,
+        duration: 45,
+        icon: 'Heart',
+        color: 'bg-blue-500',
+        isActive: true,
+        isFeatured: true,
+        order: 1
+      },
+      {
+        name: 'HydraFacial Premium',
+        slug: 'hydrafacial-premium',
+        category: 'soins_visage',
+        shortDescription: 'Soin du visage révolutionnaire pour une peau éclatante',
+        fullDescription: 'Traitement multi-étapes qui nettoie, exfolie et hydrate votre peau en profondeur.',
+        benefits: ['Peau éclatante', 'Hydratation intense', 'Résultats immédiats'],
+        price: 500,
+        duration: 60,
+        icon: 'Sparkles',
+        color: 'bg-pink-500',
+        isActive: true,
+        isFeatured: true,
+        order: 2
+      },
+      {
+        name: 'Cryothérapie Corps Entier',
+        slug: 'cryotherapie-corps-entier',
+        category: 'cryotherapie',
+        shortDescription: 'Thérapie par le froid pour récupération et bien-être',
+        fullDescription: 'Séance de cryothérapie à -110°C pour stimuler la récupération et réduire l\'inflammation.',
+        benefits: ['Récupération rapide', 'Anti-inflammatoire', 'Boost énergétique'],
+        price: 400,
+        duration: 15,
+        icon: 'Snowflake',
+        color: 'bg-cyan-500',
+        isActive: true,
+        isFeatured: true,
+        order: 3
+      }
+    ];
+
+    await PublicService.insertMany(publicServices);
+
+    // Create site settings
+    const siteSettings = new SiteSettings({
+      siteName: 'KinéCare',
+      tagline: 'Centre de Kinésithérapie et Bien-être',
+      colors: {
+        primary: '#0A3A9C',
+        secondary: '#303030',
+        accent: '#C2784B'
+      },
+      contact: {
+        address: {
+          street: '123 Avenue de la Santé',
+          city: 'Paris',
+          postalCode: '75000',
+          country: 'France'
+        },
+        phone: '01 23 45 67 89',
+        email: 'contact@kinecare.fr',
+        hours: {
+          monday: { start: '08:00', end: '19:00', isOpen: true },
+          tuesday: { start: '08:00', end: '19:00', isOpen: true },
+          wednesday: { start: '08:00', end: '19:00', isOpen: true },
+          thursday: { start: '08:00', end: '19:00', isOpen: true },
+          friday: { start: '08:00', end: '19:00', isOpen: true },
+          saturday: { start: '09:00', end: '17:00', isOpen: true },
+          sunday: { start: '10:00', end: '16:00', isOpen: false }
+        }
+      }
+    });
+    await siteSettings.save();
+
+    // Create site content
+    const siteContents = [
+      {
+        section: 'hero',
+        title: 'KinéCare - Centre de Kinésithérapie',
+        subtitle: 'Votre bien-être est notre priorité',
+        description: 'Découvrez nos soins personnalisés dans un environnement moderne et bienveillant. Notre équipe d\'experts vous accompagne vers une meilleure santé.',
+        isActive: true,
+        order: 1
+      },
+      {
+        section: 'features',
+        title: 'Pourquoi choisir KinéCare ?',
+        description: 'Une approche moderne et personnalisée pour votre bien-être',
+        content: {
+          features: [
+            {
+              icon: 'Shield',
+              title: 'Équipe Certifiée',
+              description: 'Kinésithérapeutes diplômés et spécialisés'
+            },
+            {
+              icon: 'Clock',
+              title: 'Horaires Flexibles',
+              description: 'Ouvert 6 jours sur 7 pour votre confort'
+            },
+            {
+              icon: 'Heart',
+              title: 'Suivi Personnalisé',
+              description: 'Programmes adaptés à vos besoins spécifiques'
+            }
+          ]
+        },
+        isActive: true,
+        order: 2
+      },
+      {
+        section: 'stats',
+        title: 'Nos Chiffres',
+        description: 'La confiance de nos patients',
+        content: {
+          stats: [
+            { value: '500+', label: 'Patients suivis' },
+            { value: '12', label: 'Kinésithérapeutes' },
+            { value: '98%', label: 'Satisfaction client' },
+            { value: '10+', label: 'Années d\'expérience' }
+          ]
+        },
+        isActive: true,
+        order: 3
+      },
+      {
+        section: 'testimonials',
+        title: 'Témoignages',
+        description: 'Ce que disent nos patients',
+        content: {
+          testimonials: [
+            {
+              name: 'Marie Dubois',
+              rating: 5,
+              comment: 'Excellent centre, équipe professionnelle et à l\'écoute. Je recommande vivement !',
+              service: 'Rééducation'
+            },
+            {
+              name: 'Pierre Martin',
+              rating: 5,
+              comment: 'Les soins sont de qualité exceptionnelle. L\'équipe est très compétente.',
+              service: 'Cure d\'amincissement'
+            },
+            {
+              name: 'Sophie Laurent',
+              rating: 5,
+              comment: 'Accueil chaleureux et résultats au rendez-vous. Merci à toute l\'équipe !',
+              service: 'Drainage lymphatique'
+            }
+          ]
+        },
+        isActive: true,
+        order: 4
+      }
+    ];
+
+    await SiteContent.insertMany(siteContents);
+    
+    console.log('✅ Initial data seeded successfully');
+    console.log('👤 Admin: admin@kinecare.com / admin123');
+    console.log('👨‍⚕️ Kiné: ahmed@kinecare.com / kine123');
+    console.log('🙋 Patient: fatima@example.com / patient123');
+    console.log('🌐 Site content and services created');
+    
+  } catch (error) {
+    console.error('❌ Seeding error:', error.message);
+  }
+}
+
+// Initialize database connection
+connectDatabase();
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/appointments', appointmentRoutes);
+app.use('/api/services', serviceRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/rooms', roomRoutes);
+app.use('/api/site', siteRoutes);
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'OK', 
+    timestamp: new Date().toISOString(),
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
+
+// Test route
+app.get('/api/test', (req, res) => {
+  res.json({ 
+    message: 'Backend is working!',
+    env: process.env.NODE_ENV,
+    jwt_configured: !!process.env.JWT_SECRET
+  });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('❌ Server Error:', err.stack);
+  res.status(500).json({ 
+    message: 'Something went wrong!',
+    error: process.env.NODE_ENV === 'development' ? err.message : 'Internal server error'
+  });
+});
+
+// 404 handler
+app.use('*', (req, res) => {
+  res.status(404).json({ message: `Route ${req.originalUrl} not found` });
+});
+
+const PORT = process.env.PORT || 9000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🔗 API Base URL: http://localhost:${PORT}/api`);
+  console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received, shutting down gracefully');
+  mongoose.connection.close(() => {
+    console.log('MongoDB connection closed');
+    process.exit(0);
+  });
+});

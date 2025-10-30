@@ -16,6 +16,7 @@ export default function Navigation({ currentPage, onNavigate }: NavigationProps)
     { id: 'installations', label: 'Installations' },
     { id: 'programs', label: 'Programmes' },
     { id: 'contact', label: 'Contact' },
+    { id: 'logiciel', label: 'Logiciel' },
   ];
 
   const handleNavigate = (page: string) => {

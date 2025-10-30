@@ -1,0 +1,47 @@
+const express = require('express');
+const { body } = require('express-validator');
+const { auth } = require('../middleware/auth');
+const {
+  getAppointments,
+  createAppointment,
+  updateAppointment,
+  deleteAppointment
+} = require('../controllers/appointmentController');
+
+const router = express.Router();
+
+// @route   GET /api/appointments
+// @desc    Get appointments
+// @access  Private
+router.get('/', auth, getAppointments);
+
+// @route   POST /api/appointments
+// @desc    Create appointment
+// @access  Private
+router.post('/', [
+  auth,
+  body('patient').isMongoId().withMessage('Valid patient ID is required'),
+  body('kine').isMongoId().withMessage('Valid kine ID is required'),
+  body('service').isMongoId().withMessage('Valid service ID is required'),
+  body('date').isISO8601().withMessage('Valid date is required'),
+  body('time').matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Valid time format required (HH:MM)'),
+  body('discount').optional().isNumeric().isFloat({ min: 0, max: 100 }).withMessage('Discount must be between 0 and 100')
+], createAppointment);
+
+// @route   PUT /api/appointments/:id
+// @desc    Update appointment
+// @access  Private
+router.put('/:id', [
+  auth,
+  body('date').optional().isISO8601().withMessage('Valid date is required'),
+  body('time').optional().matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Valid time format required'),
+  body('status').optional().isIn(['scheduled', 'completed', 'cancelled', 'no_show']).withMessage('Valid status required'),
+  body('discount').optional().isNumeric().isFloat({ min: 0, max: 100 }).withMessage('Discount must be between 0 and 100')
+], updateAppointment);
+
+// @route   DELETE /api/appointments/:id
+// @desc    Delete appointment
+// @access  Private
+router.delete('/:id', auth, deleteAppointment);
+
+module.exports = router;

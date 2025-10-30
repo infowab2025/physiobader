@@ -1,0 +1,42 @@
+const express = require('express');
+const { body } = require('express-validator');
+const { auth, authorize } = require('../middleware/auth');
+const {
+  getPayments,
+  createPayment,
+  updatePaymentStatus,
+  getPaymentStats
+} = require('../controllers/paymentController');
+
+const router = express.Router();
+
+// @route   GET /api/payments
+// @desc    Get payments
+// @access  Private
+router.get('/', auth, getPayments);
+
+// @route   GET /api/payments/stats
+// @desc    Get payment statistics
+// @access  Private (Admin only)
+router.get('/stats', auth, authorize('admin'), getPaymentStats);
+
+// @route   POST /api/payments
+// @desc    Create payment
+// @access  Private
+router.post('/', [
+  auth,
+  body('appointment').isMongoId().withMessage('Valid appointment ID is required'),
+  body('amount').isNumeric().isFloat({ min: 0 }).withMessage('Valid amount is required'),
+  body('method').isIn(['cash', 'card', 'transfer', 'check']).withMessage('Valid payment method is required')
+], createPayment);
+
+// @route   PUT /api/payments/:id
+// @desc    Update payment status
+// @access  Private (Admin only)
+router.put('/:id', [
+  auth,
+  authorize('admin'),
+  body('status').isIn(['pending', 'completed', 'failed', 'refunded']).withMessage('Valid status is required')
+], updatePaymentStatus);
+
+module.exports = router;
