@@ -3,16 +3,18 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: '/crm/', // ← IMPORTANT: ajouter ceci
+  base: '/', // Base racine pour le dev
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
   server: {
+    host: '0.0.0.0', // ← IMPORTANT: Permet l'accès depuis l'extérieur
+    port: 5173,
     proxy: {
       '/api': {
         target: 'http://localhost:9000',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '/api')
+        secure: false
       }
     }
   }
