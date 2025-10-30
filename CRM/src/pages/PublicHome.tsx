@@ -1,4 +1,5 @@
 import React from 'react';
+import logo from '../../public/imagephysio.png';
 import { Link } from 'react-router-dom';
 import { 
   Heart, 
@@ -139,7 +140,7 @@ export const PublicHome: React.FC = () => {
             <div className="hidden lg:block">
               <div className="relative">
                 <div className="w-96 h-96 bg-white/10 rounded-full flex items-center justify-center backdrop-blur-sm">
-                  <Stethoscope className="w-32 h-32 text-white/80" />
+                  <img src={logo} alt="physiobader Logo" className="h-12" />
                 </div>
                 <div className="absolute -top-4 -right-4 w-24 h-24 bg-accent-500 rounded-full flex items-center justify-center">
                   <Heart className="w-12 h-12 text-white" />

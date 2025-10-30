@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Lock, AlertCircle, Stethoscope, Eye, EyeOff } from 'lucide-react';
+import logo from '../../public/imagephysio.png';
 
 interface LoginForm {
   email: string;
@@ -55,7 +56,7 @@ export const Login: React.FC = () => {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mx-auto h-16 w-16 bg-primary-500 rounded-full flex items-center justify-center shadow-lg">
-            <Stethoscope className="h-8 w-8 text-white" />
+            <img src={logo} alt="physiobader Logo" className="h-12" />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-secondary-900">
             Connexion à SportPhysiobader CRM
