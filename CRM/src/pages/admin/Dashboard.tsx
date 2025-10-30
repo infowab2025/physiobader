@@ -56,7 +56,6 @@ const AdminDashboardHome: React.FC = () => {
       value: '5',
       change: '+1',
       trend: 'up',
-      icon: Stethoscope,
       color: 'bg-purple-500'
     },
     {
