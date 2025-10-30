@@ -14,7 +14,7 @@ export const Contact: React.FC = () => {
   }
 
   const contactContent = getContentBySection('contact');
-  const siteName = settings?.siteName || 'SportPhysiobader';
+  const siteName = settings?.siteName || 'PhysioBader';
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -106,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({ isPublic = false }) => {
             <div className="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
               <img src={logo} alt="physiobader Logo" className="h-12" />
             </div>
-            <span className="text-xl font-bold text-primary-500">SportPhysiobader</span>
+            <span className="text-xl font-bold text-primary-500">PhysioBader</span>
           </Link>
           
           <div className="flex items-center space-x-4">

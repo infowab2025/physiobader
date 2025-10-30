@@ -73,7 +73,7 @@ export const Register: React.FC = () => {
             Créer un compte
           </h2>
           <p className="mt-2 text-sm text-secondary-600">
-            Rejoignez SportPhysiobader CRM dès aujourd'hui
+            Rejoignez PhysioBader CRM dès aujourd'hui
           </p>
         </div>
 

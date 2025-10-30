@@ -52,7 +52,7 @@ export const Services: React.FC = () => {
     return acc;
   }, {} as Record<string, any[]>);
 
-  const siteName = settings?.siteName || 'SportPhysiobader';
+  const siteName = settings?.siteName || 'PhysioBader';
 
   return (
     <div className="min-h-screen bg-gray-50">

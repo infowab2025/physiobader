@@ -158,7 +158,7 @@ export const PaymentSystem: React.FC = () => {
       ${payment.notes ? `Notes: ${payment.notes}` : ''}
       
       ================
-      SportPhysiobader - Centre de Kinésithérapie
+      PhysioBader - Centre de Kinésithérapie
     `;
     
     const blob = new Blob([receiptContent], { type: 'text/plain' });

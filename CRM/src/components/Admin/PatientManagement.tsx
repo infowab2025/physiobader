@@ -22,7 +22,7 @@ import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Patient {
-  id: string;
+  _id: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -32,28 +32,21 @@ interface Patient {
   socialSecurityNumber?: string;
   mutuelle?: string;
   assignedKine?: {
-    id: string;
+    _id: string;
     firstName: string;
     lastName: string;
   };
   assignedDoctor?: {
-    id: string;
+    _id: string;
     firstName: string;
     lastName: string;
   };
-  documents: Document[];
+
   isActive: boolean;
   createdAt: string;
 }
 
-interface Document {
-  id: string;
-  name: string;
-  type: 'ordonnance' | 'imagerie' | 'rapport' | 'autre';
-  url: string;
-  isApproved: boolean;
-  uploadDate: string;
-}
+
 
 interface CreatePatientForm {
   firstName: string;
@@ -66,6 +59,8 @@ interface CreatePatientForm {
   mutuelle: string;
   assignedKineId: string;
   assignedDoctorId: string;
+  role: string;
+  password?:string
 }
 
 export const PatientManagement: React.FC = () => {
@@ -88,7 +83,9 @@ export const PatientManagement: React.FC = () => {
     socialSecurityNumber: '',
     mutuelle: '',
     assignedKineId: '',
-    assignedDoctorId: ''
+    assignedDoctorId: '',
+    role: 'patient',
+    password:'password'
   });
 
   useEffect(() => {
@@ -100,59 +97,8 @@ export const PatientManagement: React.FC = () => {
   const fetchPatients = async () => {
     try {
       setLoading(true);
-      // Simulation de données
-      const mockPatients: Patient[] = [
-        {
-          id: '1',
-          firstName: 'Marie',
-          lastName: 'Dubois',
-          email: 'marie.dubois@email.com',
-          phone: '01 23 45 67 89',
-          birthDate: '1985-03-15',
-          address: '123 Rue de la Paix, 75001 Paris',
-          socialSecurityNumber: '1850315123456',
-          mutuelle: 'MGEN',
-          assignedKine: { id: '1', firstName: 'Ahmed', lastName: 'Benali' },
-          assignedDoctor: { id: '1', firstName: 'Dr. Jean', lastName: 'Martin' },
-          documents: [
-            {
-              id: '1',
-              name: 'Ordonnance kinésithérapie',
-              type: 'ordonnance',
-              url: '/documents/ordonnance1.pdf',
-              isApproved: true,
-              uploadDate: '2024-01-15'
-            },
-            {
-              id: '2',
-              name: 'Radio genou',
-              type: 'imagerie',
-              url: '/documents/radio1.jpg',
-              isApproved: false,
-              uploadDate: '2024-01-20'
-            }
-          ],
-          isActive: true,
-          createdAt: '2024-01-10'
-        },
-        {
-          id: '2',
-          firstName: 'Pierre',
-          lastName: 'Martin',
-          email: 'pierre.martin@email.com',
-          phone: '01 98 76 54 32',
-          birthDate: '1978-07-22',
-          address: '456 Avenue des Champs, 75008 Paris',
-          socialSecurityNumber: '1780722987654',
-          mutuelle: 'Harmonie Mutuelle',
-          assignedKine: { id: '2', firstName: 'Sara', lastName: 'Alami' },
-          assignedDoctor: { id: '2', firstName: 'Dr. Sophie', lastName: 'Durand' },
-          documents: [],
-          isActive: true,
-          createdAt: '2024-01-12'
-        }
-      ];
-      setPatients(mockPatients);
+      const response = await apiClient.get('/users?role=patient');
+      setPatients(response.data);
     } catch (error) {
       toast.error('Erreur lors du chargement des patients');
     } finally {
@@ -162,11 +108,8 @@ export const PatientManagement: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const mockKines = [
-        { id: '1', firstName: 'Ahmed', lastName: 'Benali', specialization: 'Rééducation' },
-        { id: '2', firstName: 'Sara', lastName: 'Alami', specialization: 'Sport' }
-      ];
-      setKines(mockKines);
+      const response = await apiClient.get('/users?role=kine');
+      setKines(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
     }
@@ -174,11 +117,8 @@ export const PatientManagement: React.FC = () => {
 
   const fetchDoctors = async () => {
     try {
-      const mockDoctors = [
-        { id: '1', firstName: 'Dr. Jean', lastName: 'Martin', specialization: 'Médecine générale' },
-        { id: '2', firstName: 'Dr. Sophie', lastName: 'Durand', specialization: 'Rhumatologie' }
-      ];
-      setDoctors(mockDoctors);
+      const response = await apiClient.get('/users?role=doctor');
+      setDoctors(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des médecins');
     }
@@ -187,8 +127,7 @@ export const PatientManagement: React.FC = () => {
   const handleCreatePatient = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      // Simulation de création
-      // await apiClient.post('/patients', newPatient);
+      await apiClient.post('/auth/register', newPatient);
       toast.success('Patient créé avec succès');
       setShowCreateModal(false);
       setNewPatient({
@@ -201,7 +140,9 @@ export const PatientManagement: React.FC = () => {
         socialSecurityNumber: '',
         mutuelle: '',
         assignedKineId: '',
-        assignedDoctorId: ''
+        assignedDoctorId: '',
+        role: 'patient',
+        password:'password'
       });
       fetchPatients();
     } catch (error: any) {
@@ -209,24 +150,25 @@ export const PatientManagement: React.FC = () => {
     }
   };
 
-  const handleDocumentApproval = async (patientId: string, documentId: string, approved: boolean) => {
-    try {
-      // Simulation de mise à jour
-      setPatients(prev => prev.map(patient => 
-        patient.id === patientId 
-          ? {
-              ...patient,
-              documents: patient.documents.map(doc => 
-                doc.id === documentId ? { ...doc, isApproved: approved } : doc
-              )
-            }
-          : patient
-      ));
-      toast.success(`Document ${approved ? 'approuvé' : 'rejeté'}`);
-    } catch (error) {
-      toast.error('Erreur lors de la mise à jour');
-    }
-  };
+  // const handleDocumentApproval = async (patientId: string, documentId: string, approved: boolean) => {
+  //   // Document management is not yet implemented in the backend.
+  //   // This function is commented out until the backend supports document approval.
+  //   // try {
+  //   //   setPatients(prev => prev.map(patient => 
+  //   //     patient._id === patientId 
+  //   //       ? {
+  //   //           ...patient,
+  //   //           documents: patient.documents.map(doc => 
+  //   //             doc._id === documentId ? { ...doc, isApproved: approved } : doc
+  //   //           )
+  //   //         }
+  //   //       : patient
+  //   //   ));
+  //   //   toast.success(`Document ${approved ? 'approuvé' : 'rejeté'}`);
+  //   // } catch (error) {
+  //   //   toast.error('Erreur lors de la mise à jour');
+  //   // }
+  // };
 
   const filteredPatients = patients.filter(patient =>
     patient.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -296,16 +238,7 @@ export const PatientManagement: React.FC = () => {
                   >
                     <Eye className="w-4 h-4" />
                   </button>
-                  <button
-                    onClick={() => {
-                      setSelectedPatient(patient);
-                      setShowDocumentModal(true);
-                    }}
-                    className="text-green-600 hover:text-green-800"
-                    title="Gérer documents"
-                  >
-                    <FileText className="w-4 h-4" />
-                  </button>
+                  
                   <button className="text-primary-600 hover:text-primary-800" title="Modifier">
                     <Edit className="w-4 h-4" />
                   </button>
@@ -359,22 +292,7 @@ export const PatientManagement: React.FC = () => {
                   </div>
                 </div>
                 
-                <div className="mt-3 flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm text-secondary-500">Documents:</span>
-                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
-                      {patient.documents.length}
-                    </span>
-                    {patient.documents.some(doc => !doc.isApproved) && (
-                      <AlertCircle className="w-4 h-4 text-yellow-500" title="Documents en attente" />
-                    )}
-                  </div>
-                  <span className={`px-2 py-1 rounded-full text-xs ${
-                    patient.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                  }`}>
-                    {patient.isActive ? 'Actif' : 'Inactif'}
-                  </span>
-                </div>
+
               </div>
             </div>
           ))
@@ -526,79 +444,7 @@ export const PatientManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Document Management Modal */}
-      {showDocumentModal && selectedPatient && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold">
-                Documents - {selectedPatient.firstName} {selectedPatient.lastName}
-              </h2>
-              <button
-                onClick={() => setShowDocumentModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
 
-            <div className="mb-6">
-              <button className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors">
-                <Upload className="w-4 h-4" />
-                <span>Ajouter un document</span>
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {selectedPatient.documents.length === 0 ? (
-                <p className="text-center text-gray-500 py-8">Aucun document</p>
-              ) : (
-                selectedPatient.documents.map((document) => (
-                  <div key={document.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="w-5 h-5 text-gray-400" />
-                      <div>
-                        <p className="font-medium text-secondary-900">{document.name}</p>
-                        <p className="text-sm text-secondary-500">
-                          {document.type} • {new Date(document.uploadDate).toLocaleDateString('fr-FR')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        document.isApproved 
-                          ? 'bg-green-100 text-green-800' 
-                          : 'bg-yellow-100 text-yellow-800'
-                      }`}>
-                        {document.isApproved ? 'Approuvé' : 'En attente'}
-                      </span>
-                      <div className="flex items-center space-x-1">
-                        <button
-                          onClick={() => handleDocumentApproval(selectedPatient.id, document.id, true)}
-                          className="text-green-600 hover:text-green-800"
-                          title="Approuver"
-                        >
-                          <CheckCircle className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDocumentApproval(selectedPatient.id, document.id, false)}
-                          className="text-red-600 hover:text-red-800"
-                          title="Rejeter"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                        <button className="text-blue-600 hover:text-blue-800" title="Télécharger">
-                          <Download className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

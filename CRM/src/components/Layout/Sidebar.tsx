@@ -126,7 +126,7 @@ export const Sidebar: React.FC = () => {
             <img src={logo} alt="physiobader Logo" className="h-12" />
           </div>
           <div>
-            <h2 className="font-semibold text-secondary-900">SportPhysiobader CRM</h2>
+            <h2 className="font-semibold text-secondary-900">PhysioBader CRM</h2>
             <p className="text-xs text-secondary-500">{getRoleLabel()}</p>
           </div>
         </div>
