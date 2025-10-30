@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, LogOut, Menu, X, Stethoscope } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import logo from '../../public/logo.png';
+import logo from '../../public/logo.jpeg';
 interface HeaderProps {
   isPublic?: boolean;
 }
