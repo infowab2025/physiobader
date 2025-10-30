@@ -98,7 +98,14 @@ export const PatientManagement: React.FC = () => {
     try {
       setLoading(true);
       const response = await apiClient.get('/users?role=patient');
-      setPatients(response.data);
+      const patientData = response.data;
+      if (Array.isArray(patientData)) {
+        setPatients(patientData);
+      } else if (patientData && Array.isArray(patientData.users)) {
+        setPatients(patientData.users);
+      } else {
+        setPatients([]);
+      }
     } catch (error) {
       toast.error('Erreur lors du chargement des patients');
     } finally {
