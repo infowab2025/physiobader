@@ -75,11 +75,15 @@ const updateUser = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const { nombreDeSeance, ...otherFields } = req.body;
+    const { nombreDeSeance, pathologies, ...otherFields } = req.body;
     const updateFields = { ...otherFields };
 
     if (nombreDeSeance !== undefined) {
       updateFields.nombreDeSeance = Number(nombreDeSeance);
+    }
+
+    if (pathologies !== undefined) {
+      updateFields.pathologies = pathologies; // Assuming frontend sends an array of {name, description}
     }
 
     const user = await User.findByIdAndUpdate(

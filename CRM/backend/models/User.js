@@ -80,7 +80,13 @@ const userSchema = new mongoose.Schema({
   nombreDeSeance: {
     type: Number,
     default: 0
-  }
+  },
+  pathologies: [
+    {
+      name: { type: String, required: true },
+      description: { type: String, required: true }
+    }
+  ]
 }, {
   timestamps: true
 });

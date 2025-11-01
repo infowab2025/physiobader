@@ -37,6 +37,7 @@ interface Patient {
   };
   isActive: boolean;
   nombreDeSeance?: number;
+  pathologies?: { name: string; description: string; }[];
   createdAt: string;
 }
 
@@ -49,6 +50,7 @@ export const PatientManagement: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+  const [editingPatientPathologies, setEditingPatientPathologies] = useState<{ name: string; description: string; }[]>([]);
 
   useEffect(() => {
     fetchPatients();
@@ -56,6 +58,29 @@ export const PatientManagement: React.FC = () => {
     fetchKines();
     fetchDoctors();
   }, []);
+
+  useEffect(() => {
+    if (editingPatient) {
+      setEditingPatientPathologies(editingPatient.pathologies || []);
+    } else {
+      setEditingPatientPathologies([]);
+    }
+  }, [editingPatient]);
+
+  const handlePathologyChange = (index: number, field: 'name' | 'description', value: string) => {
+    const updatedPathologies = [...editingPatientPathologies];
+    updatedPathologies[index] = { ...updatedPathologies[index], [field]: value };
+    setEditingPatientPathologies(updatedPathologies);
+  };
+
+  const handleaddPathology = () => {
+    setEditingPatientPathologies([...editingPatientPathologies, { name: '', description: '' }]);
+  };
+
+  const handleRemovePathology = (index: number) => {
+    const updatedPathologies = editingPatientPathologies.filter((_, i) => i !== index);
+    setEditingPatientPathologies(updatedPathologies);
+  };
 
   const fetchPatients = async () => {
     try {
@@ -85,7 +110,7 @@ export const PatientManagement: React.FC = () => {
     const formData = new FormData(form);
     const data = Object.fromEntries(formData.entries());
     try {
-      await apiClient.post('/users', { ...data, role: 'patient', password: 'password123' }); // Added default password
+      await apiClient.post('/users', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies }); // Added default password and pathologies
       toast.success('Patient créé avec succès');
       setShowCreateModal(false);
       fetchPatients();
@@ -101,7 +126,7 @@ export const PatientManagement: React.FC = () => {
     const formData = new FormData(form);
     const data = Object.fromEntries(formData.entries());
     try {
-      await apiClient.put(`/users/${editingPatient._id}`, data);
+      await apiClient.put(`/users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies });
       toast.success('Patient mis à jour avec succès');
       setEditingPatient(null);
       fetchPatients();
@@ -223,6 +248,19 @@ export const PatientManagement: React.FC = () => {
                       Séances restantes: {patient.nombreDeSeance}
                     </div>
                   )}
+                  {patient.pathologies && patient.pathologies.length > 0 && (
+                    <div className="flex items-start text-sm text-secondary-600">
+                      <AlertTriangle className="w-4 h-4 mr-2 mt-1" />
+                      <div>
+                        <span className="font-medium">Pathologies:</span>
+                        <ul className="list-disc list-inside ml-4">
+                          {patient.pathologies.map((p, index) => (
+                            <li key={index}>{p.name}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="border-t pt-4">
                   <div className="mt-3 flex items-center justify-end">
@@ -280,6 +318,41 @@ export const PatientManagement: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de Séances</label>
                 <input type="number" defaultValue={editingPatient?.nombreDeSeance} name="nombreDeSeance" className="w-full px-3 py-2 border border-gray-300 rounded-lg" min="0" />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Pathologies</label>
+                {editingPatientPathologies.map((pathology, index) => (
+                  <div key={index} className="flex items-center space-x-2 mb-2">
+                    <input
+                      type="text"
+                      placeholder="Nom de la pathologie"
+                      value={pathology.name}
+                      onChange={(e) => handlePathologyChange(index, 'name', e.target.value)}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Description de la maladie"
+                      value={pathology.description}
+                      onChange={(e) => handlePathologyChange(index, 'description', e.target.value)}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePathology(index)}
+                      className="text-red-600 hover:text-red-800"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleaddPathology}
+                  className="text-primary-600 hover:text-primary-800 text-sm mt-2"
+                >
+                  + Ajouter une pathologie
+                </button>
+              </div>
               <div className="flex space-x-3 pt-4">
                 <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">{editingPatient ? 'Enregistrer' : 'Créer'}</button>
                 <button type="button" onClick={() => { setShowCreateModal(false); setEditingPatient(null); }} className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400">Annuler</button>
@@ -329,6 +402,18 @@ export const PatientManagement: React.FC = () => {
                   <label className="block text-xs text-gray-500">Nombre de Séances</label>
                   <p className="font-medium text-secondary-800">{viewingPatient.nombreDeSeance !== undefined ? viewingPatient.nombreDeSeance : 'Non renseigné'}</p>
                 </div>
+                {viewingPatient.pathologies && viewingPatient.pathologies.length > 0 && (
+                  <div className="p-3 bg-gray-50 rounded-lg md:col-span-2">
+                    <label className="block text-xs text-gray-500">Pathologies</label>
+                    <ul className="list-disc list-inside mt-1">
+                      {viewingPatient.pathologies.map((p, index) => (
+                        <li key={index} className="text-sm font-medium text-secondary-800">
+                          <strong>{p.name}:</strong> {p.description}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
           </div>

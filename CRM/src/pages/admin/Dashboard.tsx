@@ -33,6 +33,9 @@ import { OrdonnanceRequests } from '../../components/Admin/OrdonnanceRequests';
 import { PaymentSystem } from '../../components/Billing/PaymentSystem';
 import { KineTracking } from '../../components/Admin/KineTracking';
 import { NotificationCenter } from '../../components/Notifications/NotificationCenter';
+import { SiteContentManager } from '../../components/Admin/SiteContentManager';
+import { ServiceManagement } from '../../components/Admin/ServiceManagement';
+import { RoomManagement } from '../../components/Admin/RoomManagement';
 
 const AdminDashboardHome: React.FC = () => {
   const stats = [
@@ -210,6 +213,9 @@ export const AdminDashboard: React.FC = () => {
       <Route path="billing" element={<PaymentSystem />} />
       <Route path="kine-tracking" element={<KineTracking />} />
       <Route path="notifications" element={<NotificationCenter />} />
+      <Route path="site-content" element={<SiteContentManager />} />
+      <Route path="services" element={<ServiceManagement />} />
+      <Route path="rooms" element={<RoomManagement />} />
       <Route path="settings" element={<div>Paramètres</div>} />
     </Routes>
   );

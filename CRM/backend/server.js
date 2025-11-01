@@ -17,6 +17,7 @@ const roomRoutes = require('./routes/rooms');
 const siteRoutes = require('./routes/site');
 const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
+const notificationRoutes = require('./routes/notifications');
 
 const app = express();
 
@@ -418,6 +419,7 @@ app.use('/api/sessions', sessionRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/site', siteRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use('/api/equipment', equipmentRoutes);
 console.log('Registering /api/kines. kinesRoutes:', kinesRoutes);

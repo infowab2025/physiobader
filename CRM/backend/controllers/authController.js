@@ -48,6 +48,7 @@ const register = async (req, res) => {
       userData.commissionRate = commissionRate || 10;
     } else if (role === 'patient') {
       userData.nombreDeSeance = 0; // Default value for new patients
+      userData.pathologies = []; // Initialize pathologies as an empty array
     }
 
     const user = new User(userData);
