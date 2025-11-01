@@ -9,7 +9,7 @@ import {
   Clock,
   Euro
 } from 'lucide-react';
-import logo from '../public/logo.jpeg';
+import logo from '../public/imagephysio.png';
 import { useSiteContent } from '../hooks/useSiteContent';
 
 const iconMap = {
