@@ -76,7 +76,7 @@ export const ServiceManagement: React.FC = () => {
       if (categoryFilter) params.append('category', categoryFilter);
       
       const response = await axios.get(`/services?${params}`);
-      let filteredServices = response.data;
+      let filteredServices = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
         filteredServices = filteredServices.filter((service: Service) =>

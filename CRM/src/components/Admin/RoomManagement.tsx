@@ -100,7 +100,7 @@ export const RoomManagement: React.FC = () => {
     try {
       setLoading(true);
       const response = await axios.get('/rooms');
-      let filteredRooms = response.data;
+      let filteredRooms = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
         filteredRooms = filteredRooms.filter((room: Room) =>
@@ -120,7 +120,7 @@ export const RoomManagement: React.FC = () => {
   const fetchKines = async () => {
     try {
       const response = await axios.get('/users/role/kines');
-      setKines(response.data);
+      setKines(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
     }

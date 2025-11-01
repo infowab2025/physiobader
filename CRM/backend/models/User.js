@@ -86,7 +86,12 @@ const userSchema = new mongoose.Schema({
       name: { type: String, required: true },
       description: { type: String, required: true }
     }
-  ]
+  ],
+  assignedKine: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  }
 }, {
   timestamps: true
 });

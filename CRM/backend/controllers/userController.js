@@ -20,9 +20,12 @@ const getUsers = async (req, res) => {
 
     const users = await User.find(filter)
       .select('-password')
+      .populate('assignedKine', 'firstName lastName')
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
+
+    console.log('Users with populated Kines:', users);
 
     const total = await User.countDocuments(filter);
 
@@ -43,7 +46,7 @@ const getUsers = async (req, res) => {
 // @access  Private
 const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const user = await User.findById(req.params.id).select('-password').populate('assignedKine', 'firstName lastName');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -75,7 +78,7 @@ const updateUser = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const { nombreDeSeance, pathologies, ...otherFields } = req.body;
+    const { nombreDeSeance, pathologies, assignedKine, ...otherFields } = req.body;
     const updateFields = { ...otherFields };
 
     if (nombreDeSeance !== undefined) {
@@ -83,7 +86,11 @@ const updateUser = async (req, res) => {
     }
 
     if (pathologies !== undefined) {
-      updateFields.pathologies = pathologies; // Assuming frontend sends an array of {name, description}
+      updateFields.pathologies = pathologies; 
+    }
+
+    if (assignedKine !== undefined) {
+      updateFields.assignedKine = assignedKine; 
     }
 
     const user = await User.findByIdAndUpdate(

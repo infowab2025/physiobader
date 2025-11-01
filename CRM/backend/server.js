@@ -95,7 +95,7 @@ async function connectDatabase() {
     console.log('🔄 Connecting to database...');
     
     // Try to connect to provided MongoDB URI first
-    if (process.env.MONGODB_URI && process.env.MONGODB_URI !== 'mongodb://localhost:27017/kinecare') {
+    if (process.env.MONGODB_URI && process.env.MONGODB_URI !== 'mongodb://localhost:27017/kinecare1') {
       try {
         await mongoose.connect(process.env.MONGODB_URI, {
           useNewUrlParser: true,
@@ -192,7 +192,13 @@ async function seedInitialData() {
       address: 'Casablanca, Maroc',
       birthDate: new Date('1985-03-15'),
       patientNumber: 1,
-      isActive: true
+      isActive: true,
+      assignedKine: kine._id, // Assign the created kine to the patient
+      nombreDeSeance: 10,
+      pathologies: [
+        { name: 'Lombalgie', description: 'Douleur chronique au bas du dos' },
+        { name: 'Sciatique', description: 'Douleur irradiante le long du nerf sciatique' }
+      ]
     });
     await patient.save();
     

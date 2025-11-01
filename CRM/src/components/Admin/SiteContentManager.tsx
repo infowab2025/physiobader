@@ -129,7 +129,7 @@ export const SiteContentManager: React.FC = () => {
         axios.get('/site/settings')
       ]);
       
-      setContents(contentRes.data);
+      setContents(Array.isArray(contentRes.data) ? contentRes.data : []);
       setServices(servicesRes.data);
       setSettings(settingsRes.data);
     } catch (error) {
@@ -194,6 +194,7 @@ export const SiteContentManager: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {sections.map((section) => {
           const Icon = section.icon;
+          console.log('Value of contents before find:', contents);
           const content = contents.find(c => c.section === section.key);
           
           return (

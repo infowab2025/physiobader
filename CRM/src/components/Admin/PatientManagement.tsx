@@ -11,7 +11,8 @@ import {
   Calendar,
   MapPin,
   X,
-  Eye
+  Eye,
+  AlertTriangle
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -25,12 +26,12 @@ interface Patient {
   phone?: string;
   birthDate?: string;
   address?: string;
-  assignedKine?: {
+  assignedDoctor?: {
     _id: string;
     firstName: string;
     lastName: string;
   };
-  assignedDoctor?: {
+  assignedKine?: {
     _id: string;
     firstName: string;
     lastName: string;
@@ -95,8 +96,13 @@ export const PatientManagement: React.FC = () => {
   };
 
   const fetchKines = async () => {
-    // Mock data, replace with API call if available
-    setKines([{ _id: '1', firstName: 'Ahmed', lastName: 'Benali' }]);
+    try {
+      const response = await apiClient.get('/users/role/kines');
+      console.log('Fetched Kines:', response.data);
+      setKines(response.data);
+    } catch (error) {
+      toast.error('Erreur lors du chargement des kinés');
+    }
   };
 
   const fetchDoctors = async () => {
@@ -104,37 +110,38 @@ export const PatientManagement: React.FC = () => {
     setDoctors([{ _id: '1', firstName: 'Dr. Jean', lastName: 'Martin' }]);
   };
 
-  const handleCreatePatient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const formData = new FormData(form);
-    const data = Object.fromEntries(formData.entries());
-    try {
-      await apiClient.post('/users', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies }); // Added default password and pathologies
-      toast.success('Patient créé avec succès');
-      setShowCreateModal(false);
-      fetchPatients();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Erreur lors de la création du patient');
-    }
-  };
-
-  const handleUpdatePatient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingPatient) return;
-    const form = e.target as HTMLFormElement;
-    const formData = new FormData(form);
-    const data = Object.fromEntries(formData.entries());
-    try {
-      await apiClient.put(`/users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies });
-      toast.success('Patient mis à jour avec succès');
-      setEditingPatient(null);
-      fetchPatients();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
-    }
-  };
-
+      const handleCreatePatient = async (e: React.FormEvent) => {
+      e.preventDefault();
+      const form = e.target as HTMLFormElement;
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+      const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
+      try {
+        await apiClient.post('/auth/register', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies, assignedKine }); // Added default password, pathologies, and assignedKine
+        toast.success('Patient créé avec succès');
+        setShowCreateModal(false);
+        fetchPatients();
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || 'Erreur lors de la création du patient');
+      }
+    };
+  
+    const handleUpdatePatient = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!editingPatient) return;
+      const form = e.target as HTMLFormElement;
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+      const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
+      try {
+        await apiClient.put(`/users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies, assignedKine });
+        toast.success('Patient mis à jour avec succès');
+        setEditingPatient(null);
+        fetchPatients();
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
+      }
+    };
   const handleDeletePatient = async (patientId: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce patient ? Cette action est irréversible.')) {
       try {
@@ -189,7 +196,9 @@ export const PatientManagement: React.FC = () => {
           ) : filteredPatients.length === 0 ? (
             <div className="col-span-full text-center py-8 text-gray-500">Aucun patient trouvé</div>
           ) : (
-            filteredPatients.map((patient) => (
+            filteredPatients.map((patient) => {
+              console.log('Patient in list:', patient);
+              return (
               <div key={patient._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center space-x-3">
@@ -261,6 +270,12 @@ export const PatientManagement: React.FC = () => {
                       </div>
                     </div>
                   )}
+                  {patient.assignedKine && (
+                    <div className="flex items-center text-sm text-secondary-600">
+                      <UserCheck className="w-4 h-4 mr-2" />
+                      Kinésithérapeute: {patient.assignedKine.firstName} {patient.assignedKine.lastName}
+                    </div>
+                  )}
                 </div>
                 <div className="border-t pt-4">
                   <div className="mt-3 flex items-center justify-end">
@@ -270,7 +285,7 @@ export const PatientManagement: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))
+            );})
           )}
         </div>
       </div>
@@ -313,6 +328,21 @@ export const PatientManagement: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
                 <input type="text" defaultValue={editingPatient?.address} name="address" className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Kinésithérapeute assigné</label>
+                <select
+                  name="assignedKine"
+                  defaultValue={editingPatient?.assignedKine?._id || ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                >
+                  <option value="">-- Aucun --</option>
+                  {kines.map((kine) => (
+                    <option key={kine._id} value={kine._id}>
+                      {kine.firstName} {kine.lastName}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de Séances</label>
@@ -402,6 +432,12 @@ export const PatientManagement: React.FC = () => {
                   <label className="block text-xs text-gray-500">Nombre de Séances</label>
                   <p className="font-medium text-secondary-800">{viewingPatient.nombreDeSeance !== undefined ? viewingPatient.nombreDeSeance : 'Non renseigné'}</p>
                 </div>
+                {viewingPatient.assignedKine && (
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <label className="block text-xs text-gray-500">Kinésithérapeute assigné</label>
+                    <p className="font-medium text-secondary-800">{viewingPatient.assignedKine.firstName} {viewingPatient.assignedKine.lastName}</p>
+                  </div>
+                )}
                 {viewingPatient.pathologies && viewingPatient.pathologies.length > 0 && (
                   <div className="p-3 bg-gray-50 rounded-lg md:col-span-2">
                     <label className="block text-xs text-gray-500">Pathologies</label>
