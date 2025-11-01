@@ -15,6 +15,8 @@ const sessionRoutes = require('./routes/sessions');
 const reportRoutes = require('./routes/reports');
 const roomRoutes = require('./routes/rooms');
 const siteRoutes = require('./routes/site');
+const equipmentRoutes = require('./routes/equipment');
+const kinesRoutes = require('./routes/kines');
 
 const app = express();
 
@@ -188,6 +190,7 @@ async function seedInitialData() {
       phone: '+212 6 99 88 77 66',
       address: 'Casablanca, Maroc',
       birthDate: new Date('1985-03-15'),
+      patientNumber: 1,
       isActive: true
     });
     await patient.save();
@@ -416,6 +419,10 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/site', siteRoutes);
 
+app.use('/api/equipment', equipmentRoutes);
+console.log('Registering /api/kines. kinesRoutes:', kinesRoutes);
+app.use('/api/kines', kinesRoutes);
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ 
@@ -449,8 +456,8 @@ app.use('*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 9000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+app.listen(PORT, '0.0.0.0', () => { 
+  console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
   console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
   console.log(`🌐 Accessible from: http://35.180.66.192:${PORT}/api`);

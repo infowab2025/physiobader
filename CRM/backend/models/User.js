@@ -68,6 +68,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true
   },
+  patientNumber: {
+    type: Number,
+    unique: true,
+    sparse: true // Allows multiple documents to have a null value for this field
+  },
   isActive: {
     type: Boolean,
     default: true
@@ -78,6 +83,26 @@ const userSchema = new mongoose.Schema({
 
 // Hash password before saving
 userSchema.pre('save', async function(next) {
+  // Handle patient number auto-increment
+  if (this.isNew && this.role === 'patient') {
+    try {
+      const lastPatient = await this.constructor.findOne(
+        { role: 'patient', patientNumber: { $ne: null } },
+        {},
+        { sort: { 'patientNumber': -1 } }
+      );
+
+      if (lastPatient) {
+        this.patientNumber = lastPatient.patientNumber + 1;
+      } else {
+        this.patientNumber = 1;
+      }
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  // Handle password hashing
   if (!this.isModified('password')) return next();
   
   try {

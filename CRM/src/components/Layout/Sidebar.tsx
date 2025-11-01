@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Calendar, 
-  CreditCard, 
+import {
+  LayoutDashboard,
+  Users,
+  Calendar,
+  CreditCard,
   BarChart3,
   Package,
   Settings,
@@ -25,9 +25,9 @@ import {
   Download,
   Shield,
   User,
-  Upload
-} from 'lucide-react';
-import logo from '../../public/imagephysio.png';
+  Upload,
+  X
+} from 'lucide-react';import logo from '../../public/imagephysio.png';
 import { useAuth } from '../../contexts/AuthContext';
 
 const adminMenuItems = [
@@ -82,7 +82,7 @@ const doctorMenuItems = [
   { icon: Settings, label: 'Profil', path: '/doctor/profile' },
 ];
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const location = useLocation();
 
@@ -119,43 +119,63 @@ export const Sidebar: React.FC = () => {
   const menuItems = getMenuItems();
 
   return (
-    <aside className="w-64 bg-white shadow-sm border-r border-gray-200 min-h-screen">
-      <div className="p-4">
-        <div className="flex items-center space-x-3 mb-8">
-          <div className="w-10 h-10 bg-primary-500 rounded-lg flex items-center justify-center">
-            <img src={logo} alt="physiobader Logo" className="h-12" />
+    <>
+      {/* Overlay for mobile */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+          onClick={onClose}
+        ></div>
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out
+          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+          md:relative md:translate-x-0 md:shadow-sm md:border-r md:border-gray-200 md:min-h-screen`}
+      >
+        <div className="p-4">
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
+                <img src={logo} alt="physiobader Logo" className="h-12" />
+              </div>
+              <div>
+                <h2 className="font-semibold text-secondary-900">PhysioBader CRM</h2>
+                <p className="text-xs text-secondary-500">{getRoleLabel()}</p>
+              </div>
+            </div>
+            {/* Close button for mobile */}
+            <button onClick={onClose} className="md:hidden text-gray-400 hover:text-gray-600">
+              <X className="w-6 h-6" />
+            </button>
           </div>
-          <div>
-            <h2 className="font-semibold text-secondary-900">PhysioBader CRM</h2>
-            <p className="text-xs text-secondary-500">{getRoleLabel()}</p>
-          </div>
-        </div>
 
-        <nav>
-          <ul className="space-y-1">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-              
-              return (
-                <li key={item.path}>
-                  <Link
-                    to={item.path}
-                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all duration-200 ${
-                      isActive
-                        ? 'bg-primary-50 text-primary-700 border-r-2 border-primary-500 font-medium'
-                        : 'text-secondary-600 hover:bg-gray-50 hover:text-secondary-900'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                    <span className="font-medium">{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </div>
-    </aside>
+          <nav>
+            <ul className="space-y-1">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path;
+                
+                return (
+                  <li key={item.path}>
+                    <Link
+                      to={item.path}
+                      className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all duration-200 ${
+                        isActive
+                          ? 'bg-primary-50 text-primary-700 border-r-2 border-primary-500 font-medium'
+                          : 'text-secondary-600 hover:bg-gray-50 hover:text-secondary-900'
+                      }`}
+                      onClick={onClose} // Close sidebar on navigation
+                    >
+                      <Icon className="w-5 h-5" />
+                      <span className="font-medium">{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+      </aside>
+    </>
   );
 };

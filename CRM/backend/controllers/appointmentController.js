@@ -8,7 +8,7 @@ const Service = require('../models/Service');
 // @access  Private
 const getAppointments = async (req, res) => {
   try {
-    const { date, status, page = 1, limit = 10 } = req.query;
+    const { startDate, endDate, status, page = 1, limit = 1000 } = req.query; // Increased default limit
     const filter = {};
 
     // Role-based filtering
@@ -18,7 +18,14 @@ const getAppointments = async (req, res) => {
       filter.kine = req.user._id;
     }
 
-    if (date) filter.date = { $gte: new Date(date), $lt: new Date(date + 'T23:59:59') };
+    // Date range filtering
+    if (startDate && endDate) {
+      filter.date = { 
+        $gte: new Date(startDate), 
+        $lte: new Date(new Date(endDate).setHours(23, 59, 59, 999)) // Include whole end day
+      };
+    }
+
     if (status) filter.status = status;
 
     const appointments = await Appointment.find(filter)
@@ -190,9 +197,36 @@ const deleteAppointment = async (req, res) => {
   }
 };
 
+const getAppointmentById = async (req, res) => {
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('patient', 'firstName lastName email phone')
+      .populate('kine', 'firstName lastName specialization')
+      .populate('service', 'name category price duration');
+
+    if (!appointment) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+
+    // Optional: Role-based access check
+    if (req.user.role === 'patient' && appointment.patient._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    if (req.user.role === 'kine' && appointment.kine._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    res.json(appointment);
+  } catch (error) {
+    console.error('Get appointment by ID error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   getAppointments,
   createAppointment,
+  getAppointmentById,
   updateAppointment,
   deleteAppointment
 };

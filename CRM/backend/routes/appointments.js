@@ -4,6 +4,7 @@ const { auth } = require('../middleware/auth');
 const {
   getAppointments,
   createAppointment,
+  getAppointmentById,
   updateAppointment,
   deleteAppointment
 } = require('../controllers/appointmentController');
@@ -14,6 +15,11 @@ const router = express.Router();
 // @desc    Get appointments
 // @access  Private
 router.get('/', auth, getAppointments);
+
+// @route   GET /api/appointments/:id
+// @desc    Get appointment by ID
+// @access  Private
+router.get('/:id', auth, getAppointmentById);
 
 // @route   POST /api/appointments
 // @desc    Create appointment

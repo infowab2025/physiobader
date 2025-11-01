@@ -5,9 +5,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import logo from '../../public/logo.jpeg';
 interface HeaderProps {
   isPublic?: boolean;
+  toggleSidebar?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ isPublic = false }) => {
+export const Header: React.FC<HeaderProps> = ({ isPublic = false, toggleSidebar }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -102,6 +103,17 @@ export const Header: React.FC<HeaderProps> = ({ isPublic = false }) => {
     <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
+          {/* Hamburger menu for mobile */}
+          {toggleSidebar && (
+            <button 
+              onClick={toggleSidebar}
+              className="md:hidden p-2 text-secondary-500 hover:text-secondary-700 hover:bg-gray-100 rounded-lg transition-colors"
+              title="Ouvrir le menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+          )}
+
           <Link to={getDashboardPath()} className="flex items-center space-x-2">
             <div className="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
               <img src={logo} alt="physiobader Logo" className="h-12" />

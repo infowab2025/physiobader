@@ -23,7 +23,9 @@ import { AppointmentProvider } from './contexts/AppointmentContext';
 const ProtectedRoute: React.FC<{ 
   children: React.ReactNode;
   allowedRoles: string[];
-}> = ({ children, allowedRoles }) => {
+  isSidebarOpen: boolean;
+  toggleSidebar: () => void;
+}> = ({ children, allowedRoles, isSidebarOpen, toggleSidebar }) => {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
@@ -44,9 +46,9 @@ const ProtectedRoute: React.FC<{
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
-      <Sidebar />
+      <Sidebar isOpen={isSidebarOpen} onClose={toggleSidebar} />
       <div className="flex-1 flex flex-col">
-        <Header />
+        <Header toggleSidebar={toggleSidebar} />
         <main className="flex-1 overflow-auto p-6">
           {children}
         </main>
@@ -90,6 +92,9 @@ const DashboardRedirect: React.FC = () => {
 };
 
 function App() {
+  const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
+  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+
   return (
     <AuthProvider>
       <AppointmentProvider>
@@ -139,28 +144,28 @@ function App() {
 
               {/* Admin routes */}
               <Route path="/admin/*" element={
-                <ProtectedRoute allowedRoles={['admin']}>
+                <ProtectedRoute allowedRoles={['admin']} isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar}>
                   <AdminDashboard />
                 </ProtectedRoute>
               } />
 
               {/* Kine routes */}
               <Route path="/kine/*" element={
-                <ProtectedRoute allowedRoles={['kine']}>
+                <ProtectedRoute allowedRoles={['kine']} isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar}>
                   <KineDashboard />
                 </ProtectedRoute>
               } />
 
               {/* Patient routes */}
               <Route path="/patient/*" element={
-                <ProtectedRoute allowedRoles={['patient']}>
+                <ProtectedRoute allowedRoles={['patient']} isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar}>
                   <PatientDashboard />
                 </ProtectedRoute>
               } />
 
               {/* Doctor routes */}
               <Route path="/doctor/*" element={
-                <ProtectedRoute allowedRoles={['doctor']}>
+                <ProtectedRoute allowedRoles={['doctor']} isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar}>
                   <DoctorDashboard />
                 </ProtectedRoute>
               } />
