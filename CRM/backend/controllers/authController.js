@@ -46,6 +46,8 @@ const register = async (req, res) => {
     if (role === 'kine') {
       userData.specialization = specialization;
       userData.commissionRate = commissionRate || 10;
+    } else if (role === 'patient') {
+      userData.nombreDeSeance = 0; // Default value for new patients
     }
 
     const user = new User(userData);

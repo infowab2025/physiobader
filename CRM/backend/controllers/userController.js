@@ -75,9 +75,16 @@ const updateUser = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    const { nombreDeSeance, ...otherFields } = req.body;
+    const updateFields = { ...otherFields };
+
+    if (nombreDeSeance !== undefined) {
+      updateFields.nombreDeSeance = Number(nombreDeSeance);
+    }
+
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { $set: req.body },
+      { $set: updateFields },
       { new: true, runValidators: true }
     ).select('-password');
 

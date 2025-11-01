@@ -36,6 +36,7 @@ interface Patient {
     lastName: string;
   };
   isActive: boolean;
+  nombreDeSeance?: number;
   createdAt: string;
 }
 
@@ -216,6 +217,12 @@ export const PatientManagement: React.FC = () => {
                       {patient.address}
                     </div>
                   )}
+                  {patient.nombreDeSeance !== undefined && (
+                    <div className="flex items-center text-sm text-secondary-600">
+                      <Calendar className="w-4 h-4 mr-2" />
+                      Séances restantes: {patient.nombreDeSeance}
+                    </div>
+                  )}
                 </div>
                 <div className="border-t pt-4">
                   <div className="mt-3 flex items-center justify-end">
@@ -269,6 +276,10 @@ export const PatientManagement: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
                 <input type="text" defaultValue={editingPatient?.address} name="address" className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de Séances</label>
+                <input type="number" defaultValue={editingPatient?.nombreDeSeance} name="nombreDeSeance" className="w-full px-3 py-2 border border-gray-300 rounded-lg" min="0" />
+              </div>
               <div className="flex space-x-3 pt-4">
                 <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">{editingPatient ? 'Enregistrer' : 'Créer'}</button>
                 <button type="button" onClick={() => { setShowCreateModal(false); setEditingPatient(null); }} className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400">Annuler</button>
@@ -313,6 +324,10 @@ export const PatientManagement: React.FC = () => {
                 <div className="p-3 bg-gray-50 rounded-lg">
                   <label className="block text-xs text-gray-500">Statut</label>
                   <p className={`font-medium ${viewingPatient.isActive ? 'text-green-600' : 'text-red-600'}`}>{viewingPatient.isActive ? 'Actif' : 'Inactif'}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <label className="block text-xs text-gray-500">Nombre de Séances</label>
+                  <p className="font-medium text-secondary-800">{viewingPatient.nombreDeSeance !== undefined ? viewingPatient.nombreDeSeance : 'Non renseigné'}</p>
                 </div>
               </div>
             </div>
