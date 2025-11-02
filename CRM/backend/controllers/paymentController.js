@@ -49,23 +49,36 @@ const createPayment = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { appointment: appointmentId, amount, method, transactionId, notes } = req.body;
+    const { appointment: appointmentId, patient: patientIdBody, kine: kineIdBody, amount, method, transactionId, notes } = req.body;
 
-    // Verify appointment exists
-    const appointment = await Appointment.findById(appointmentId);
-    if (!appointment) {
-      return res.status(400).json({ message: 'Appointment not found' });
-    }
+    let patientToAssociate = patientIdBody;
+    let kineToAssociate = kineIdBody;
+    let appointmentToUpdate = null;
 
-    // Check if payment already exists
-    const existingPayment = await Payment.findOne({ appointment: appointmentId });
-    if (existingPayment) {
-      return res.status(400).json({ message: 'Payment already exists for this appointment' });
+    if (appointmentId) {
+      // Verify appointment exists
+      const appointment = await Appointment.findById(appointmentId);
+      if (!appointment) {
+        return res.status(400).json({ message: 'Appointment not found' });
+      }
+      appointmentToUpdate = appointment;
+      patientToAssociate = appointment.patient;
+      kineToAssociate = appointment.kine; // Assuming appointment has a kine field
+
+      // Check if payment already exists for this appointment
+      const existingPayment = await Payment.findOne({ appointment: appointmentId });
+      if (existingPayment) {
+        return res.status(400).json({ message: 'Payment already exists for this appointment' });
+      }
+    } else if (!patientToAssociate) {
+      // This case should ideally be caught by validation, but as a fallback
+      return res.status(400).json({ message: 'Patient ID is required if appointment is not provided' });
     }
 
     const payment = new Payment({
       appointment: appointmentId,
-      patient: appointment.patient,
+      patient: patientToAssociate,
+      kine: kineToAssociate,
       amount,
       method,
       transactionId,
@@ -75,14 +88,17 @@ const createPayment = async (req, res) => {
 
     await payment.save();
 
-    // Update appointment payment status
-    appointment.isPaid = true;
-    appointment.paymentMethod = method;
-    await appointment.save();
+    if (appointmentToUpdate) {
+      // Update appointment payment status
+      appointmentToUpdate.isPaid = true;
+      appointmentToUpdate.paymentMethod = method;
+      await appointmentToUpdate.save();
+    }
 
     await payment.populate([
       { path: 'appointment' },
-      { path: 'patient', select: 'firstName lastName email' }
+      { path: 'patient', select: 'firstName lastName email' },
+      { path: 'kine', select: 'firstName lastName email' }
     ]);
 
     res.status(201).json({

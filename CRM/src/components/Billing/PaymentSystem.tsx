@@ -11,12 +11,12 @@ import {
   X,
   Download
 } from 'lucide-react';
-import { apiClient } from '../../contexts/AuthContext';
+import { apiClient, ApiResponse } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Payment {
   _id: string;
-  appointment: {
+  appointment?: {
     _id: string;
     date: string;
     time: string;
@@ -36,6 +36,16 @@ interface Payment {
     discount: number;
     finalAmount: number;
   };
+  patient: {
+    _id: string;
+    firstName: string;
+    lastName: string;
+  };
+  kine?: {
+    _id: string;
+    firstName: string;
+    lastName: string;
+  };
   amount: number;
   method: 'cash' | 'card' | 'transfer' | 'check';
   status: 'pending' | 'completed' | 'failed' | 'refunded';
@@ -45,8 +55,36 @@ interface Payment {
   createdAt: string;
 }
 
+interface Patient {
+  _id: string;
+  firstName: string;
+  lastName: string;
+}
+
+interface Kine {
+  _id: string;
+  firstName: string;
+  lastName: string;
+}
+
+interface Appointment {
+  _id: string;
+  date: string;
+  time: string;
+  service: {
+    name: string;
+  };
+  patient: string;
+  kine: string;
+  amount: number;
+  discount: number;
+  finalAmount: number;
+}
+
 interface PaymentFormData {
-  appointmentId: string;
+  appointmentId?: string;
+  patientId: string;
+  kineId?: string;
   amount: number;
   method: 'cash' | 'card' | 'transfer' | 'check';
   transactionId?: string;
@@ -56,11 +94,14 @@ interface PaymentFormData {
 
 export const PaymentSystem: React.FC = () => {
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [kines, setKines] = useState<Kine[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [paymentForm, setPaymentForm] = useState<PaymentFormData>({
-    appointmentId: '',
+    patientId: '',
     amount: 0,
     method: 'cash',
     transactionId: '',
@@ -77,6 +118,9 @@ export const PaymentSystem: React.FC = () => {
 
   useEffect(() => {
     fetchPayments();
+    fetchPatients();
+    fetchKines();
+    fetchAppointments();
   }, [filters]);
 
   const fetchPayments = async () => {
@@ -96,20 +140,64 @@ export const PaymentSystem: React.FC = () => {
     }
   };
 
+  const fetchPatients = async () => {
+    try {
+      const response = await apiClient.get<ApiResponse<Patient[]>>('users/role/patient');
+      setPatients(response.data.data || []);
+    } catch (error) {
+      console.error('Erreur lors du chargement des patients:', error);
+      toast.error('Erreur lors du chargement des patients');
+    }
+  };
+
+  const fetchKines = async () => {
+    try {
+      const response = await apiClient.get<ApiResponse<Kine[]>>('users/role/kine');
+      setKines(response.data.data || []);
+    } catch (error) {
+      console.error('Erreur lors du chargement des kinés:', error);
+      toast.error('Erreur lors du chargement des kinés');
+    }
+  };
+
+  const fetchAppointments = async () => {
+    try {
+      const response = await apiClient.get<ApiResponse<Appointment[]>>('appointments');
+      setAppointments(response.data.data || []);
+    } catch (error) {
+      console.error('Erreur lors du chargement des rendez-vous:', error);
+      toast.error('Erreur lors du chargement des rendez-vous');
+    }
+  };
+
   const handleCreatePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const finalAmount = paymentForm.amount * (1 - (paymentForm.discount || 0) / 100);
       
-      await apiClient.post('payments', {
-        ...paymentForm,
-        amount: finalAmount
-      });
+      const payload: any = {
+        amount: finalAmount,
+        method: paymentForm.method,
+        transactionId: paymentForm.transactionId,
+        notes: paymentForm.notes,
+      };
+
+      if (paymentForm.patientId) {
+        payload.patient = paymentForm.patientId;
+      }
+      if (paymentForm.kineId) {
+        payload.kine = paymentForm.kineId;
+      }
+      if (paymentForm.appointmentId) {
+        payload.appointment = paymentForm.appointmentId;
+      }
+      
+      await apiClient.post('payments', payload);
       
       toast.success('Paiement enregistré avec succès');
       setShowPaymentModal(false);
       setPaymentForm({
-        appointmentId: '',
+        patientId: '',
         amount: 0,
         method: 'cash',
         transactionId: '',
@@ -402,22 +490,80 @@ export const PaymentSystem: React.FC = () => {
       </div>
 
       {/* Payment Modal */}
-      {showPaymentModal && paymentForm && (
+      {showPaymentModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h2 className="text-lg font-semibold mb-4">Enregistrer un paiement</h2>
             <form onSubmit={handleCreatePayment} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  ID du rendez-vous
+                  Patient
                 </label>
-                <input
-                  type="text"
-                  value={paymentForm.appointmentId}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, appointmentId: e.target.value })}
+                <select
+                  value={paymentForm.patientId}
+                  onChange={(e) => {
+                    setPaymentForm({ ...paymentForm, patientId: e.target.value, appointmentId: '' });
+                    setSelectedAppointment(null);
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                   required
-                />
+                >
+                  <option value="">Sélectionner un patient</option>
+                  {patients.map((patient) => (
+                    <option key={patient._id} value={patient._id}>
+                      {patient.firstName} {patient.lastName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Kinésithérapeute (optionnel)
+                </label>
+                <select
+                  value={paymentForm.kineId || ''}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, kineId: e.target.value || undefined })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="">Sélectionner un kiné</option>
+                  {kines.map((kine) => (
+                    <option key={kine._id} value={kine._id}>
+                      {kine.firstName} {kine.lastName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Rendez-vous (optionnel)
+                </label>
+                <select
+                  value={paymentForm.appointmentId || ''}
+                  onChange={(e) => {
+                    const appt = appointments.find(a => a._id === e.target.value);
+                    setSelectedAppointment(appt || null);
+                    setPaymentForm({
+                      ...paymentForm,
+                      appointmentId: e.target.value || undefined,
+                      amount: appt?.finalAmount || 0,
+                      discount: appt?.discount || 0,
+                      patientId: appt?.patient || paymentForm.patientId, // Pre-fill patient if appointment selected
+                      kineId: appt?.kine || paymentForm.kineId // Pre-fill kine if appointment selected
+                    });
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="">Sélectionner un rendez-vous</option>
+                  {appointments
+                    .filter(appt => paymentForm.patientId ? appt.patient === paymentForm.patientId : true)
+                    .map((appt) => (
+                      <option key={appt._id} value={appt._id}>
+                        {new Date(appt.date).toLocaleDateString()} {appt.time} - {appt.service.name} ({appt.finalAmount}€)
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <div>

@@ -31,7 +31,9 @@ router.get('/patient/:patientId', auth, authorize(['kine', 'admin']), getPatient
 // @access  Private
 router.post('/', [
   auth,
-  body('appointment').isMongoId().withMessage('Valid appointment ID is required'),
+  body('appointment').optional().isMongoId().withMessage('Valid appointment ID is required if provided'),
+  body('patient').if(body('appointment').not().exists()).isMongoId().withMessage('Valid patient ID is required if appointment is not provided'),
+  body('kine').optional().isMongoId().withMessage('Valid kine ID is required if provided'),
   body('amount').isNumeric().isFloat({ min: 0 }).withMessage('Valid amount is required'),
   body('method').isIn(['cash', 'card', 'transfer', 'check']).withMessage('Valid payment method is required')
 ], createPayment);

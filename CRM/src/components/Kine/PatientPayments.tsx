@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { apiClient } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import {
   DollarSign,
@@ -7,12 +7,13 @@ import {
   CreditCard,
   CheckCircle,
   XCircle,
-  Info
+  Info,
+  User
 } from 'lucide-react';
 
 interface Payment {
   _id: string;
-  appointment: {
+  appointment?: {
     _id: string;
     date: string;
     time: string;
@@ -22,6 +23,11 @@ interface Payment {
     };
   };
   patient: {
+    _id: string;
+    firstName: string;
+    lastName: string;
+  };
+  kine?: {
     _id: string;
     firstName: string;
     lastName: string;
@@ -37,6 +43,7 @@ interface PatientPaymentsProps {
 }
 
 export const PatientPayments: React.FC<PatientPaymentsProps> = ({ patientId }) => {
+  const { apiClient } = useAuth();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -84,12 +91,25 @@ export const PatientPayments: React.FC<PatientPaymentsProps> = ({ patientId }) =
               </span>
             </div>
             <div className="space-y-1 text-sm text-secondary-600">
-              <div className="flex items-center space-x-2">
-                <CalendarIcon className="w-4 h-4" />
-                <span>
-                  {new Date(payment.appointment.date).toLocaleDateString('fr-FR')} à {payment.appointment.time} ({payment.appointment.service.name})
-                </span>
-              </div>
+              {payment.appointment ? (
+                <div className="flex items-center space-x-2">
+                  <CalendarIcon className="w-4 h-4" />
+                  <span>
+                    {new Date(payment.appointment.date).toLocaleDateString('fr-FR')} à {payment.appointment.time} ({payment.appointment.service.name})
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center space-x-2">
+                  <Info className="w-4 h-4" />
+                  <span>Paiement direct pour {payment.patient.firstName} {payment.patient.lastName}</span>
+                </div>
+              )}
+              {payment.kine && (
+                <div className="flex items-center space-x-2">
+                  <User className="w-4 h-4" />
+                  <span>Kiné: {payment.kine.firstName} {payment.kine.lastName}</span>
+                </div>
+              )}
               <div className="flex items-center space-x-2">
                 <CreditCard className="w-4 h-4" />
                 <span>Méthode: {payment.method}</span>

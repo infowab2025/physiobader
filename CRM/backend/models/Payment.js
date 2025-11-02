@@ -11,6 +11,11 @@ const paymentSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  kine: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: false // Kine is optional, payment might be direct or for admin
+  },
   amount: {
     type: Number,
     required: true,
