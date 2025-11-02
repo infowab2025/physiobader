@@ -7,9 +7,12 @@ const bcrypt = require('bcryptjs');
 // @access  Private (Admin)
 const getKines = async (req, res) => {
   try {
+    console.log('Attempting to fetch kines...');
     const kines = await User.find({ role: 'kine' }).select('-password');
+    console.log('Successfully fetched kines:', kines.length);
     res.status(200).json({ success: true, count: kines.length, data: kines });
   } catch (error) {
+    console.error('Get kines error:', error);
     res.status(500).json({ success: false, error: 'Server Error' });
   }
 };
@@ -80,6 +83,8 @@ const updateKine = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Kine not found' });
     }
 
+    console.log('req.body for updateKine:', req.body);
+
     // Update fields
     kine.firstName = req.body.firstName || kine.firstName;
     kine.lastName = req.body.lastName || kine.lastName;
@@ -93,7 +98,8 @@ const updateKine = async (req, res) => {
       const salt = await bcrypt.genSalt(12);
       kine.password = await bcrypt.hash(req.body.password, salt);
     }
-
+    
+    console.log('Kine object before save:', kine);
     await kine.save();
     res.status(200).json({ success: true, data: kine.toJSON() });
   } catch (error) {
