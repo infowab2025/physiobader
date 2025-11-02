@@ -54,7 +54,7 @@ export const KineManagement: React.FC = () => {
   const fetchKines = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get<ApiResponse<Kine[]>>('/kines', {
+      const response = await apiClient.get<ApiResponse<Kine[]>>('kines', {
         params: {
           name: searchTerm || undefined,
         }
@@ -74,7 +74,7 @@ export const KineManagement: React.FC = () => {
   const handleCreateKine = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await apiClient.post<ApiResponse<Kine>>('/kines', newKine);
+      const response = await apiClient.post<ApiResponse<Kine>>('kines', newKine);
       if (response.data.success) {
         toast.success('Kinésithérapeute créé avec succès');
         setShowCreateModal(false);
@@ -97,7 +97,7 @@ export const KineManagement: React.FC = () => {
     const data = Object.fromEntries(formData.entries());
 
     try {
-      const response = await apiClient.put<ApiResponse<Kine>>(`/kines/${editingKine._id}`, data);
+      const response = await apiClient.put<ApiResponse<Kine>>(`kines/${editingKine._id}`, data);
       if (response.data.success) {
         toast.success('Kinésithérapeute mis à jour avec succès');
         setEditingKine(null);
@@ -113,7 +113,7 @@ export const KineManagement: React.FC = () => {
   const handleDeleteKine = async (kineId: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce kinésithérapeute ?')) {
       try {
-        const response = await apiClient.delete<ApiResponse<any>>(`/kines/${kineId}`);
+        const response = await apiClient.delete<ApiResponse<any>>(`kines/${kineId}`);
         if (response.data.success) {
           toast.success('Kinésithérapeute supprimé avec succès');
           fetchKines();

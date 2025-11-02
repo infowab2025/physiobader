@@ -99,7 +99,7 @@ export const RoomManagement: React.FC = () => {
   const fetchRooms = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('/rooms');
+      const response = await axios.get('rooms');
       let filteredRooms = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
@@ -119,7 +119,7 @@ export const RoomManagement: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await axios.get('/users/role/kines');
+      const response = await axios.get('users/role/kines');
       setKines(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
@@ -138,7 +138,7 @@ export const RoomManagement: React.FC = () => {
         equipment: newRoom.equipment.filter(eq => eq.trim() !== '')
       };
       
-      await axios.post('/rooms', roomData);
+      await axios.post('rooms', roomData);
       toast.success('Salle créée avec succès');
       setShowCreateModal(false);
       resetNewRoom();
@@ -150,7 +150,7 @@ export const RoomManagement: React.FC = () => {
 
   const handleUpdateRoom = async (roomId: string, updates: Partial<Room>) => {
     try {
-      await axios.put(`/rooms/${roomId}`, updates);
+      await axios.put(`rooms/${roomId}`, updates);
       toast.success('Salle mise à jour');
       setEditingRoom(null);
       fetchRooms();
@@ -163,7 +163,7 @@ export const RoomManagement: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette salle ?')) return;
     
     try {
-      await axios.delete(`/rooms/${roomId}`);
+      await axios.delete(`rooms/${roomId}`);
       toast.success('Salle supprimée');
       fetchRooms();
     } catch (error) {

@@ -88,9 +88,9 @@ export const AppointmentCalendar: React.FC = () => {
   const fetchModalData = async () => {
     try {
       const [patientsRes, kinesRes, servicesRes] = await Promise.all([
-        apiClient.get('/users?role=patient&limit=1000'),
-        apiClient.get('/users/role/kines'),
-        apiClient.get('/services')
+        apiClient.get('users?role=patient&limit=1000'),
+        apiClient.get('users/role/kines'),
+        apiClient.get('services')
       ]);
       setPatients(patientsRes.data.users || []);
       setKines(kinesRes.data || []);
@@ -109,7 +109,7 @@ export const AppointmentCalendar: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('/appointments', newAppointment);
+      await apiClient.post('appointments', newAppointment);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       setNewAppointment({
@@ -134,7 +134,7 @@ export const AppointmentCalendar: React.FC = () => {
     const updatedData = Object.fromEntries(formData.entries());
 
     try {
-      await apiClient.put(`/appointments/${selectedEvent._id}`, updatedData);
+      await apiClient.put(`appointments/${selectedEvent._id}`, updatedData);
       toast.success('Rendez-vous mis à jour avec succès');
       setShowEditModal(false);
       setSelectedEvent(null);
@@ -149,7 +149,7 @@ export const AppointmentCalendar: React.FC = () => {
 
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce rendez-vous ?')) {
       try {
-        await apiClient.delete(`/appointments/${selectedEvent._id}`);
+        await apiClient.delete(`appointments/${selectedEvent._id}`);
         toast.success('Rendez-vous supprimé avec succès');
         setShowEditModal(false);
         setSelectedEvent(null);
@@ -166,7 +166,7 @@ export const AppointmentCalendar: React.FC = () => {
       const startDate = getViewStartDate();
       const endDate = getViewEndDate();
       
-      const response = await apiClient.get('/appointments', {
+      const response = await apiClient.get('appointments', {
         params: {
           startDate: startDate.toISOString().split('T')[0],
           endDate: endDate.toISOString().split('T')[0],

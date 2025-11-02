@@ -50,7 +50,7 @@ export const EquipmentManagement: React.FC = () => {
   const fetchEquipment = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get<ApiResponse<Equipment[]>>('/equipment', {
+      const response = await apiClient.get<ApiResponse<Equipment[]>>('equipment', {
         params: {
           name: searchTerm || undefined,
           status: statusFilter || undefined
@@ -76,7 +76,7 @@ export const EquipmentManagement: React.FC = () => {
   const handleCreateEquipment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await apiClient.post<ApiResponse<Equipment>>('/equipment', newEquipment);
+      const response = await apiClient.post<ApiResponse<Equipment>>('equipment', newEquipment);
       if (response.data.success) {
         toast.success('Équipement créé avec succès');
         setShowCreateModal(false);
@@ -95,7 +95,7 @@ export const EquipmentManagement: React.FC = () => {
     if (!editingEquipment) return;
 
     try {
-      const response = await apiClient.put<ApiResponse<Equipment>>(`/equipment/${editingEquipment._id}`, editingEquipment);
+      const response = await apiClient.put<ApiResponse<Equipment>>(`equipment/${editingEquipment._id}`, editingEquipment);
       if (response.data.success) {
         toast.success('Équipement mis à jour avec succès');
         setEditingEquipment(null);
@@ -111,7 +111,7 @@ export const EquipmentManagement: React.FC = () => {
   const handleDeleteEquipment = async (equipmentId: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cet équipement ?')) {
       try {
-        const response = await apiClient.delete<ApiResponse<any>>(`/equipment/${equipmentId}`);
+        const response = await apiClient.delete<ApiResponse<any>>(`equipment/${equipmentId}`);
         if (response.data.success) {
           toast.success('Équipement supprimé avec succès');
           fetchEquipment();

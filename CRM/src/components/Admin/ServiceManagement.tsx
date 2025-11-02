@@ -75,7 +75,7 @@ export const ServiceManagement: React.FC = () => {
       const params = new URLSearchParams();
       if (categoryFilter) params.append('category', categoryFilter);
       
-      const response = await axios.get(`/services?${params}`);
+      const response = await axios.get(`services?${params}`);
       let filteredServices = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
@@ -100,7 +100,7 @@ export const ServiceManagement: React.FC = () => {
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('/services', newService);
+      await axios.post('services', newService);
       toast.success('Service créé avec succès');
       setShowCreateModal(false);
       setNewService({
@@ -120,7 +120,7 @@ export const ServiceManagement: React.FC = () => {
 
   const handleUpdateService = async (serviceId: string, updates: Partial<Service>) => {
     try {
-      await axios.put(`/services/${serviceId}`, updates);
+      await axios.put(`services/${serviceId}`, updates);
       toast.success('Service mis à jour');
       setEditingService(null);
       fetchServices();
@@ -133,7 +133,7 @@ export const ServiceManagement: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce service ?')) return;
     
     try {
-      await axios.delete(`/services/${serviceId}`);
+      await axios.delete(`services/${serviceId}`);
       toast.success('Service supprimé');
       fetchServices();
     } catch (error) {

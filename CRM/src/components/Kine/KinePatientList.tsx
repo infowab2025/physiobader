@@ -60,7 +60,7 @@ export const KinePatientList: React.FC = () => {
     try {
       setLoading(true);
       // API endpoint to get patients assigned to the logged-in kine
-      const response = await apiClient.get('/users/my-patients'); 
+      const response = await apiClient.get('users/my-patients'); 
       console.log('Patients assigned to kine:', response.data);
       setPatients(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
@@ -72,7 +72,7 @@ export const KinePatientList: React.FC = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await apiClient.get('/services');
+      const response = await apiClient.get('services');
       setServices(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement des services');
@@ -81,7 +81,7 @@ export const KinePatientList: React.FC = () => {
 
   const fetchRooms = async () => {
     try {
-      const response = await apiClient.get('/rooms');
+      const response = await apiClient.get('rooms');
       setRooms(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement des salles');
@@ -109,7 +109,7 @@ export const KinePatientList: React.FC = () => {
     uploadFormData.append('description', description);
 
     try {
-      await apiClient.post('/documents/upload', uploadFormData, {
+      await apiClient.post('documents/upload', uploadFormData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -141,7 +141,7 @@ export const KinePatientList: React.FC = () => {
         time: data.time,
         status: data.status,
       };
-      await apiClient.post('/appointments', appointmentData);
+      await apiClient.post('appointments', appointmentData);
       toast.success('Rendez-vous planifié avec succès');
       setShowAppointmentModal(false);
       setSelectedPatientForAppointment(null);

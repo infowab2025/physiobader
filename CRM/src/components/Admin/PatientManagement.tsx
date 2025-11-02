@@ -86,7 +86,7 @@ export const PatientManagement: React.FC = () => {
   const fetchPatients = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get('/users?role=patient&limit=1000');
+      const response = await apiClient.get('users?role=patient&limit=1000');
       setPatients(response.data.users || []);
     } catch (error) {
       toast.error('Erreur lors du chargement des patients');
@@ -97,7 +97,7 @@ export const PatientManagement: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await apiClient.get('/users/role/kines');
+      const response = await apiClient.get('users/role/kines');
       console.log('Fetched Kines:', response.data);
       setKines(response.data);
     } catch (error) {
@@ -117,7 +117,7 @@ export const PatientManagement: React.FC = () => {
       const data = Object.fromEntries(formData.entries());
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
       try {
-        await apiClient.post('/auth/register', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies, assignedKine }); // Added default password, pathologies, and assignedKine
+        await apiClient.post('auth/register', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies, assignedKine }); // Added default password, pathologies, and assignedKine
         toast.success('Patient créé avec succès');
         setShowCreateModal(false);
         fetchPatients();
@@ -134,7 +134,7 @@ export const PatientManagement: React.FC = () => {
       const data = Object.fromEntries(formData.entries());
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
       try {
-        await apiClient.put(`/users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies, assignedKine });
+        await apiClient.put(`users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies, assignedKine });
         toast.success('Patient mis à jour avec succès');
         setEditingPatient(null);
         fetchPatients();
@@ -145,7 +145,7 @@ export const PatientManagement: React.FC = () => {
   const handleDeletePatient = async (patientId: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce patient ? Cette action est irréversible.')) {
       try {
-        await apiClient.delete(`/users/${patientId}`);
+        await apiClient.delete(`users/${patientId}`);
         toast.success('Patient supprimé avec succès');
         fetchPatients();
       } catch (error: any) {

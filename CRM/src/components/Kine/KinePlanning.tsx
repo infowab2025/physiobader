@@ -64,7 +64,7 @@ export const KinePlanning: React.FC = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await apiClient.get('/services');
+      const response = await apiClient.get('services');
       setServices(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement des services');
@@ -73,7 +73,7 @@ export const KinePlanning: React.FC = () => {
 
   const fetchRooms = async () => {
     try {
-      const response = await apiClient.get('/rooms');
+      const response = await apiClient.get('rooms');
       setRooms(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement des salles');
@@ -86,7 +86,7 @@ export const KinePlanning: React.FC = () => {
       const params = new URLSearchParams();
       if (filterDate) params.append('date', filterDate);
 
-      const response = await apiClient.get(`/appointments?${params}`);
+      const response = await apiClient.get(`appointments?${params}`);
       setAppointments(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement du planning');
@@ -111,7 +111,7 @@ export const KinePlanning: React.FC = () => {
         room: data.room,
         status: data.status,
       };
-      await apiClient.put(`/appointments/${editingAppointment._id}`, updatedData);
+      await apiClient.put(`appointments/${editingAppointment._id}`, updatedData);
       toast.success('Rendez-vous mis à jour avec succès');
       setShowEditModal(false);
       setEditingAppointment(null);

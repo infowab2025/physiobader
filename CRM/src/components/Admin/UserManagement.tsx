@@ -69,7 +69,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
       if (searchTerm) params.append('search', searchTerm);
       if (roleFilter) params.append('role', roleFilter);
 
-      const response = await axios.get(`/users?${params}`);
+      const response = await axios.get(`users?${params}`);
       setUsers(response.data.users || []);
       setTotalPages(response.data.totalPages || 1);
     } catch (error) {
@@ -82,7 +82,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('/auth/register', newUser);
+      await axios.post('auth/register', newUser);
       toast.success('Utilisateur créé avec succès');
       setShowCreateModal(false);
       setNewUser({
@@ -104,7 +104,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
 
   const handleUpdateUser = async (userId: string, updates: Partial<User>) => {
     try {
-      await axios.put(`/users/${userId}`, updates);
+      await axios.put(`users/${userId}`, updates);
       toast.success('Utilisateur mis à jour');
       setEditingUser(null);
       fetchUsers();
@@ -117,7 +117,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
     if (!confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) return;
     
     try {
-      await axios.delete(`/users/${userId}`);
+      await axios.delete(`users/${userId}`);
       toast.success('Utilisateur supprimé');
       fetchUsers();
     } catch (error) {

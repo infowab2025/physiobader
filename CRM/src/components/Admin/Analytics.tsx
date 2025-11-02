@@ -59,10 +59,10 @@ export const Analytics: React.FC = () => {
       setLoading(true);
       
       const [revenueRes, servicesRes, kinesRes, overviewRes] = await Promise.all([
-        axios.get(`/reports/revenue?period=${period}&startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
-        axios.get(`/reports/services?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
-        axios.get(`/reports/kines?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
-        axios.get(`/reports/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`)
+        axios.get(`reports/revenue?period=${period}&startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
+        axios.get(`reports/services?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
+        axios.get(`reports/kines?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`),
+        axios.get(`reports/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}`)
       ]);
 
       setData({
