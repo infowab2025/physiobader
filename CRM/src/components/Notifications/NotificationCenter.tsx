@@ -12,7 +12,7 @@ import {
   Filter,
   DollarSign
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -40,7 +40,7 @@ export const NotificationCenter: React.FC = () => {
   const fetchNotifications = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('notifications');
+      const response = await apiClient.get('notifications');
       setNotifications(response.data);
     } catch (error) {
       toast.error('Erreur lors du chargement des notifications');
@@ -51,7 +51,7 @@ export const NotificationCenter: React.FC = () => {
 
   const markAsRead = async (notificationId: string) => {
     try {
-      await axios.put(`notifications/${notificationId}/read`);
+      await apiClient.put(`notifications/${notificationId}/read`);
       setNotifications(prev =>
         prev.map(notif =>
           notif._id === notificationId ? { ...notif, isRead: true } : notif
@@ -65,7 +65,7 @@ export const NotificationCenter: React.FC = () => {
 
   const deleteNotification = async (notificationId: string) => {
     try {
-      await axios.delete(`notifications/${notificationId}`);
+      await apiClient.delete(`notifications/${notificationId}`);
       setNotifications(prev =>
         prev.filter(notif => notif._id !== notificationId)
       );

@@ -14,7 +14,7 @@ import {
   AlertCircle,
   Plus
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 import { useAppointment } from '../../contexts/AppointmentContext';
@@ -115,7 +115,7 @@ export const SessionJournal: React.FC = () => {
         if (value) params.append(key, value);
       });
 
-      const response = await axios.get(`/sessions?${params}`);
+      const response = await apiClient.get(`sessions?${params}`);
       setSessions(response.data.sessions || []);
       setTotalPages(response.data.totalPages || 1);
     } catch (error) {
@@ -127,7 +127,7 @@ export const SessionJournal: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await axios.get('/users/role/kines');
+      const response = await apiClient.get('users/role/kines');
       setKines(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
@@ -136,7 +136,7 @@ export const SessionJournal: React.FC = () => {
 
   const fetchPatients = async () => {
     try {
-      const response = await axios.get('/users?role=patient&limit=100');
+      const response = await apiClient.get('users?role=patient&limit=100');
       setPatients(response.data.users || []);
     } catch (error) {
       console.error('Erreur lors du chargement des patients');
@@ -145,7 +145,7 @@ export const SessionJournal: React.FC = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await axios.get('/services');
+      const response = await apiClient.get('services');
       setServices(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des services');
@@ -155,7 +155,7 @@ export const SessionJournal: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('/appointments', newAppointment);
+      await apiClient.post('appointments', newAppointment);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       setNewAppointment({

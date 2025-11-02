@@ -11,7 +11,7 @@ import {
   X,
   Download
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Payment {
@@ -87,7 +87,7 @@ export const PaymentSystem: React.FC = () => {
         if (value) params.append(key, value);
       });
 
-      const response = await axios.get(`/payments?${params}`);
+      const response = await apiClient.get(`payments?${params}`);
       setPayments(response.data.payments || []);
     } catch (error) {
       toast.error('Erreur lors du chargement des paiements');
@@ -101,7 +101,7 @@ export const PaymentSystem: React.FC = () => {
     try {
       const finalAmount = paymentForm.amount * (1 - (paymentForm.discount || 0) / 100);
       
-      await axios.post('/payments', {
+      await apiClient.post('payments', {
         ...paymentForm,
         amount: finalAmount
       });
@@ -124,7 +124,7 @@ export const PaymentSystem: React.FC = () => {
 
   const updatePaymentStatus = async (paymentId: string, status: string) => {
     try {
-      await axios.put(`/payments/${paymentId}`, { status });
+      await apiClient.put(`payments/${paymentId}`, { status });
       toast.success('Statut mis à jour');
       fetchPayments();
     } catch (error) {

@@ -12,7 +12,7 @@ import {
   Eye,
   Upload
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface SiteContent {
@@ -124,9 +124,9 @@ export const SiteContentManager: React.FC = () => {
     try {
       setLoading(true);
       const [contentRes, servicesRes, settingsRes] = await Promise.all([
-        axios.get('site/content'),
-        axios.get('site/services'),
-        axios.get('site/settings')
+        apiClient.get('site/content'),
+        apiClient.get('site/services'),
+        apiClient.get('site/settings')
       ]);
       
       setContents(Array.isArray(contentRes.data) ? contentRes.data : []);
@@ -141,7 +141,7 @@ export const SiteContentManager: React.FC = () => {
 
   const updateContent = async (section: string, data: Partial<SiteContent>) => {
     try {
-      await axios.put(`site/content/${section}`, data);
+      await apiClient.put(`site/content/${section}`, data);
       toast.success('Contenu mis à jour');
       fetchData();
       setEditingContent(null);
@@ -153,10 +153,10 @@ export const SiteContentManager: React.FC = () => {
   const saveService = async (serviceData: Partial<PublicService>) => {
     try {
       if (editingService?._id) {
-        await axios.put(`site/services/${editingService._id}`, serviceData);
+        await apiClient.put(`site/services/${editingService._id}`, serviceData);
         toast.success('Service mis à jour');
       } else {
-        await axios.post('site/services', serviceData);
+        await apiClient.post('site/services', serviceData);
         toast.success('Service créé');
       }
       fetchData();
@@ -171,7 +171,7 @@ export const SiteContentManager: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce service ?')) return;
     
     try {
-      await axios.delete(`site/services/${serviceId}`);
+      await apiClient.delete(`site/services/${serviceId}`);
       toast.success('Service supprimé');
       fetchData();
     } catch (error) {
@@ -181,7 +181,7 @@ export const SiteContentManager: React.FC = () => {
 
   const updateSettings = async (settingsData: Partial<SiteSettings>) => {
     try {
-      await axios.put('site/settings', settingsData);
+      await apiClient.put('site/settings', settingsData);
       toast.success('Paramètres mis à jour');
       fetchData();
     } catch (error) {

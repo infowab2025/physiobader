@@ -16,7 +16,7 @@ import {
   Mail,
   Eye
 } from 'lucide-react';
-import axios from 'axios';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -115,7 +115,7 @@ export const AppointmentManagement: React.FC = () => {
         if (value) params.append(key, value);
       });
 
-      const response = await axios.get(`/appointments?${params}`);
+      const response = await apiClient.get(`appointments?${params}`);
       setAppointments(response.data.appointments);
       setTotalPages(response.data.totalPages);
     } catch (error) {
@@ -127,7 +127,7 @@ export const AppointmentManagement: React.FC = () => {
 
   const fetchPatients = async () => {
     try {
-      const response = await axios.get('/users?role=patient&limit=100');
+      const response = await apiClient.get('users?role=patient&limit=100');
       setPatients(response.data.users);
     } catch (error) {
       console.error('Erreur lors du chargement des patients');
@@ -136,7 +136,7 @@ export const AppointmentManagement: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await axios.get('/users/role/kines');
+      const response = await apiClient.get('users/role/kines');
       setKines(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
@@ -145,7 +145,7 @@ export const AppointmentManagement: React.FC = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await axios.get('/services?active=true');
+      const response = await apiClient.get('services?active=true');
       setServices(response.data);
     } catch (error) {
       console.error('Erreur lors du chargement des services');
@@ -155,7 +155,7 @@ export const AppointmentManagement: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('/appointments', newAppointment);
+      await apiClient.post('appointments', newAppointment);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       resetNewAppointment();
@@ -167,7 +167,7 @@ export const AppointmentManagement: React.FC = () => {
 
   const handleUpdateAppointment = async (appointmentId: string, updates: Partial<Appointment>) => {
     try {
-      await axios.put(`/appointments/${appointmentId}`, updates);
+      await apiClient.put(`appointments/${appointmentId}`, updates);
       toast.success('Rendez-vous mis à jour');
       setEditingAppointment(null);
       fetchAppointments();
@@ -180,7 +180,7 @@ export const AppointmentManagement: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce rendez-vous ?')) return;
     
     try {
-      await axios.delete(`/appointments/${appointmentId}`);
+      await apiClient.delete(`appointments/${appointmentId}`);
       toast.success('Rendez-vous supprimé');
       fetchAppointments();
     } catch (error) {

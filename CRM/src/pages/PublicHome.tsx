@@ -17,7 +17,12 @@ import {
   Droplet,
   Snowflake,
   Sparkles,
-  Zap
+  Zap,
+  Facebook,
+  Youtube,
+  Instagram,
+  X as Twitter,
+  Linkedin
 } from 'lucide-react';
 import { useSiteContent } from '../hooks/useSiteContent';
 
@@ -367,6 +372,30 @@ export const PublicHome: React.FC = () => {
                 <div className="flex items-center space-x-4">
                   <Mail className="w-6 h-6 text-primary-200" />
                   <span className="text-primary-100">{settings?.contact?.email || 'contact@kinecare.fr'}</span>
+                </div>
+              </div>
+
+              <div className="mt-8">
+                <h3 className="text-xl font-semibold mb-4">Suivez-nous</h3>
+                <div className="flex space-x-4">
+                  <a href="https://www.facebook.com/profile.php?id=61582897907171" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Facebook className="w-7 h-7" />
+                  </a>
+                  <a href="https://www.youtube.com/@physioBader" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Youtube className="w-7 h-7" />
+                  </a>
+                  <a href="https://www.tiktok.com/@physiobader04" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Twitter className="w-7 h-7" />
+                  </a>
+                  <a href="https://www.instagram.com/sportphysiobader05/" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Instagram className="w-7 h-7" />
+                  </a>
+                  <a href="https://x.com/BaderPhysio" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Twitter className="w-7 h-7" />
+                  </a>
+                  <a href="https://www.linkedin.com/in/physio-bader-950330397/" target="_blank" rel="noopener noreferrer" className="text-white hover:text-primary-200 transition-colors">
+                    <Linkedin className="w-7 h-7" />
+                  </a>
                 </div>
               </div>
             </div>
