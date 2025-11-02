@@ -22,6 +22,11 @@ router.get('/', auth, authorize('admin'), getUsers);
 // @access  Private
 router.get('/role/kines', auth, getKines);
 
+// @route   GET /api/users/role/patient
+// @desc    Get patients
+// @access  Private
+router.get('/role/patient', auth, getPatients);
+
 // @route   GET /api/users/my-patients
 // @desc    Get patients assigned to the authenticated kine
 // @access  Private (Kine only)

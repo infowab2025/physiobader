@@ -147,6 +147,23 @@ const getKines = async (req, res) => {
   }
 };
 
+// @desc    Get patients
+// @route   GET /api/users/role/patient
+// @access  Private
+const getPatients = async (req, res) => {
+  try {
+    const patients = await User.find({
+      role: 'patient',
+      isActive: true
+    }).select('firstName lastName email phone assignedKine'); // Select relevant fields
+
+    res.json(patients);
+  } catch (error) {
+    console.error('Get patients error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 // @desc    Get patients assigned to the authenticated kine
 // @route   GET /api/users/my-patients
 // @access  Private (Kine only)
@@ -174,5 +191,6 @@ module.exports = {
   updateUser,
   deleteUser,
   getKines,
+  getPatients,
   getMyPatients
 };
