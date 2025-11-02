@@ -539,37 +539,6 @@ export const PaymentSystem: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Rendez-vous (optionnel)
-                </label>
-                <select
-                  value={paymentForm.appointmentId || ''}
-                  onChange={(e) => {
-                    const appt = appointments.find(a => a._id === e.target.value);
-                    setSelectedAppointment(appt || null);
-                    setPaymentForm({
-                      ...paymentForm,
-                      appointmentId: e.target.value || undefined,
-                      amount: appt?.finalAmount || 0,
-                      discount: appt?.discount || 0,
-                      patientId: appt?.patient || paymentForm.patientId, // Pre-fill patient if appointment selected
-                      kineId: appt?.kine || paymentForm.kineId // Pre-fill kine if appointment selected
-                    });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="">Sélectionner un rendez-vous</option>
-                  {appointments
-                    .filter(appt => paymentForm.patientId ? appt.patient === paymentForm.patientId : true)
-                    .map((appt) => (
-                      <option key={appt._id} value={appt._id}>
-                        {new Date(appt.date).toLocaleDateString()} {appt.time} - {appt.service.name} ({appt.finalAmount}€)
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Montant (€)
                 </label>
                 <input

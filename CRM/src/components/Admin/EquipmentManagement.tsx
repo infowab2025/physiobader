@@ -11,7 +11,7 @@ import {
   Calendar,
   Wrench
 } from 'lucide-react';
-import { apiClient, ApiResponse } from '../../contexts/AuthContext';
+import { ApiResponse, useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Equipment {
@@ -27,6 +27,7 @@ interface Equipment {
 }
 
 export const EquipmentManagement: React.FC = () => {
+  const { apiClient } = useAuth();
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -45,7 +46,7 @@ export const EquipmentManagement: React.FC = () => {
 
   useEffect(() => {
     fetchEquipment();
-  }, []); // Removed dependencies to control refresh manually
+  }, [searchTerm, statusFilter]);
 
   const fetchEquipment = async () => {
     try {
@@ -126,30 +127,27 @@ export const EquipmentManagement: React.FC = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'available': return 'bg-green-100 text-green-800';
-      case 'in_use': return 'bg-blue-100 text-blue-800';
-      case 'maintenance': return 'bg-yellow-100 text-yellow-800';
-      case 'out_of_order': return 'bg-red-100 text-red-800';
+      case 'disponible': return 'bg-green-100 text-green-800';
+      case 'en utilisation': return 'bg-blue-100 text-blue-800';
+      case 'en maintenance': return 'bg-yellow-100 text-yellow-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case 'available': return 'Disponible';
-      case 'in_use': return 'En utilisation';
-      case 'maintenance': return 'Maintenance';
-      case 'out_of_order': return 'Hors service';
+      case 'disponible': return 'Disponible';
+      case 'en utilisation': return 'En utilisation';
+      case 'en maintenance': return 'En maintenance';
       default: return status;
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'available': return <CheckCircle className="w-4 h-4 text-green-500" />;
-      case 'in_use': return <Package className="w-4 h-4 text-blue-500" />;
-      case 'maintenance': return <Wrench className="w-4 h-4 text-yellow-500" />;
-      case 'out_of_order': return <AlertTriangle className="w-4 h-4 text-red-500" />;
+      case 'disponible': return <CheckCircle className="w-4 h-4 text-green-500" />;
+      case 'en utilisation': return <Package className="w-4 h-4 text-blue-500" />;
+      case 'en maintenance': return <Wrench className="w-4 h-4 text-yellow-500" />;
       default: return null;
     }
   };
@@ -187,10 +185,9 @@ export const EquipmentManagement: React.FC = () => {
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           >
             <option value="">Tous les statuts</option>
-            <option value="available">Disponible</option>
-            <option value="in_use">En utilisation</option>
-            <option value="maintenance">Maintenance</option>
-            <option value="out_of_order">Hors service</option>
+            <option value="disponible">Disponible</option>
+            <option value="en utilisation">En utilisation</option>
+            <option value="en maintenance">En maintenance</option>
           </select>
           
           <button
