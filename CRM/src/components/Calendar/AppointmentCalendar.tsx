@@ -92,7 +92,7 @@ export const AppointmentCalendar: React.FC = () => {
         apiClient.get('services')
       ]);
       setPatients(patientsRes.data.users || []);
-      setKines(kinesRes.data || []);
+      setKines(kinesRes.data.data || []);
       setServices(servicesRes.data || []);
     } catch (error) {
       toast.error("Erreur lors du chargement des données du formulaire.");
