@@ -98,6 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(response.data.user);
           setToken(storedToken);
           apiClient.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+          console.log('AuthContext: Authorization header set in useEffect:', apiClient.defaults.headers.common['Authorization']);
         } catch (error: any) {
           console.error('❌ AuthContext: Token check failed', error);
           localStorage.removeItem('token');
@@ -126,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(newToken);
       setUser(userData);
       apiClient.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+      console.log('AuthContext: Authorization header set in login:', apiClient.defaults.headers.common['Authorization']);
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
@@ -178,6 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setUser(null);
     delete apiClient.defaults.headers.common['Authorization'];
+    console.log('AuthContext: Authorization header deleted in logout:', apiClient.defaults.headers.common['Authorization']);
     toast.success('Déconnexion réussie');
   };
 
