@@ -18,6 +18,7 @@ const siteRoutes = require('./routes/site');
 const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
 const notificationRoutes = require('./routes/notifications');
+const documentRoutes = require('./routes/documents');
 
 const app = express();
 
@@ -428,8 +429,8 @@ app.use('/api/site', siteRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 app.use('/api/equipment', equipmentRoutes);
-console.log('Registering /api/kines. kinesRoutes:', kinesRoutes);
 app.use('/api/kines', kinesRoutes);
+app.use('/api/documents', documentRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -5,7 +5,8 @@ const {
   getPayments,
   createPayment,
   updatePaymentStatus,
-  getPaymentStats
+  getPaymentStats,
+  getPatientPayments
 } = require('../controllers/paymentController');
 
 const router = express.Router();
@@ -19,6 +20,11 @@ router.get('/', auth, getPayments);
 // @desc    Get payment statistics
 // @access  Private (Admin only)
 router.get('/stats', auth, authorize('admin'), getPaymentStats);
+
+// @route   GET /api/payments/patient/:patientId
+// @desc    Get all payments for a specific patient
+// @access  Private (Kine/Admin)
+router.get('/patient/:patientId', auth, authorize(['kine', 'admin']), getPatientPayments);
 
 // @route   POST /api/payments
 // @desc    Create payment

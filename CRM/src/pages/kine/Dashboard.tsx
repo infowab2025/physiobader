@@ -17,6 +17,7 @@ import {
 
 import { NotificationCenter } from '../../components/Notifications/NotificationCenter';
 import { KinePatientList } from '../../components/Kine/KinePatientList';
+import { KinePlanning } from '../../components/Kine/KinePlanning';
 
 const KineDashboardHome: React.FC = () => {
   const stats = [
@@ -241,7 +242,7 @@ export const KineDashboard: React.FC = () => {
     <Routes>
       <Route index element={<KineDashboardHome />} />
       <Route path="patients" element={<KinePatientList />} />
-      <Route path="planning" element={<div>Mon planning</div>} />
+      <Route path="planning" element={<KinePlanning />} />
       <Route path="sessions" element={<div>Mes séances</div>} />
       <Route path="equipment" element={<div>Matériel & Stock</div>} />
       <Route path="reports" element={<div>Mes bilans</div>} />

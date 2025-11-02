@@ -179,9 +179,40 @@ const getPaymentStats = async (req, res) => {
   }
 };
 
+// @desc    Get all payments for a specific patient
+// @route   GET /api/payments/patient/:patientId
+// @access  Private (Kine/Admin)
+const getPatientPayments = async (req, res) => {
+  try {
+    const { patientId } = req.params;
+
+    // Verify patient exists and get assigned kine
+    const patient = await User.findById(patientId);
+    if (!patient || patient.role !== 'patient') {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    // Authorization: Admin can view all, Kine can view only their assigned patients' payments
+    if (req.user.role === 'kine' && patient.assignedKine.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Access denied: Not assigned to this patient' });
+    }
+
+    const payments = await Payment.find({ patient: patientId })
+      .populate('appointment', 'date time service')
+      .populate('patient', 'firstName lastName')
+      .sort({ createdAt: -1 });
+
+    res.json(payments);
+  } catch (error) {
+    console.error('Get patient payments error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   getPayments,
   createPayment,
   updatePaymentStatus,
-  getPaymentStats
+  getPaymentStats,
+  getPatientPayments
 };
