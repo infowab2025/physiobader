@@ -140,7 +140,7 @@ const getKines = async (req, res) => {
       isActive: true 
     }).select('firstName lastName specialization commissionRate');
 
-    res.json(kines);
+    res.json({ success: true, data: kines });
   } catch (error) {
     console.error('Get kines error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -155,9 +155,7 @@ const getPatients = async (req, res) => {
     const patients = await User.find({
       role: 'patient',
       isActive: true
-    }).select('firstName lastName email phone assignedKine'); // Select relevant fields
-
-    res.json(patients);
+    res.json({ success: true, data: patients });
   } catch (error) {
     console.error('Get patients error:', error);
     res.status(500).json({ message: 'Server error' });
