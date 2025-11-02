@@ -49,12 +49,36 @@ export const KinePlanning: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterDate, setFilterDate] = useState('');
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [services, setServices] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
 
   useEffect(() => {
     if (user?._id) {
       fetchAppointments();
+      fetchServices();
+      fetchRooms();
     }
   }, [user, filterDate]);
+
+  const fetchServices = async () => {
+    try {
+      const response = await apiClient.get('/services');
+      setServices(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      toast.error('Erreur lors du chargement des services');
+    }
+  };
+
+  const fetchRooms = async () => {
+    try {
+      const response = await apiClient.get('/rooms');
+      setRooms(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      toast.error('Erreur lors du chargement des salles');
+    }
+  };
 
   const fetchAppointments = async () => {
     try {
@@ -68,6 +92,32 @@ export const KinePlanning: React.FC = () => {
       toast.error('Erreur lors du chargement du planning');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAppointment) return;
+
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+
+    try {
+      const updatedData = {
+        date: data.date,
+        time: data.time,
+        service: data.service,
+        room: data.room,
+        status: data.status,
+      };
+      await apiClient.put(`/appointments/${editingAppointment._id}`, updatedData);
+      toast.success('Rendez-vous mis à jour avec succès');
+      setShowEditModal(false);
+      setEditingAppointment(null);
+      fetchAppointments(); // Refresh the list
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour du rendez-vous');
     }
   };
 
@@ -134,7 +184,14 @@ export const KinePlanning: React.FC = () => {
                     {appointment.status === 'cancelled' && 'Annulé'}
                     {appointment.status === 'no_show' && 'Non Présent'}
                   </span>
-                  <button className="text-primary-600 hover:text-primary-800" title="Modifier">
+                  <button 
+                    className="text-primary-600 hover:text-primary-800" 
+                    title="Modifier"
+                    onClick={() => {
+                      setEditingAppointment(appointment);
+                      setShowEditModal(true);
+                    }}
+                  >
                     <Edit className="w-4 h-4" />
                   </button>
                   <button className="text-red-600 hover:text-red-800" title="Supprimer">
@@ -160,6 +217,96 @@ export const KinePlanning: React.FC = () => {
           ))
         )}
       </div>
+
+      {/* Edit Appointment Modal */}
+      {showEditModal && editingAppointment && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h2 className="text-lg font-semibold mb-4">Modifier Rendez-vous</h2>
+            <form onSubmit={handleUpdateAppointment} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Patient</label>
+                <input 
+                  type="text" 
+                  value={`${editingAppointment.patient.firstName} ${editingAppointment.patient.lastName}`}
+                  className="w-full px-3 py-2 border border-gray-200 bg-gray-100 rounded-lg" 
+                  disabled 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                <input 
+                  type="date" 
+                  name="date" 
+                  defaultValue={new Date(editingAppointment.date).toISOString().split('T')[0]}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg" 
+                  required 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Heure</label>
+                <input 
+                  type="time" 
+                  name="time" 
+                  defaultValue={editingAppointment.time}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg" 
+                  required 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Service</label>
+                <select 
+                  name="service" 
+                  defaultValue={editingAppointment.service._id}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg" 
+                  required
+                >
+                  {services.map(service => (
+                    <option key={service._id} value={service._id}>{service.name} ({service.duration} min)</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Salle</label>
+                <select 
+                  name="room" 
+                  defaultValue={editingAppointment.room._id}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg" 
+                  required
+                >
+                  {rooms.map(room => (
+                    <option key={room._id} value={room._id}>{room.name} ({room.number})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
+                <select 
+                  name="status" 
+                  defaultValue={editingAppointment.status}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg" 
+                >
+                  <option value="scheduled">Planifié</option>
+                  <option value="confirmed">Confirmé</option>
+                  <option value="completed">Terminé</option>
+                  <option value="cancelled">Annulé</option>
+                  <option value="no_show">Non Présent</option>
+                </select>
+              </div>
+              <div className="flex space-x-3 pt-4">
+                <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">Enregistrer</button>
+                <button 
+                  type="button" 
+                  onClick={() => setShowEditModal(false)}
+                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                >
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

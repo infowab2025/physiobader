@@ -12,6 +12,7 @@ import {
   MapPin,
   AlertTriangle
 } from 'lucide-react';
+import { PatientPayments } from './PatientPayments';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
@@ -215,156 +216,182 @@ export const KinePatientList: React.FC = () => {
                                     >
                                       <CalendarPlus className="w-4 h-4" />
                                     </button>
-                                    <button className="text-purple-600 hover:text-purple-800" title="Voir Paiements">
-                                      <DollarSign className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                </div>
-                                <div className="space-y-2 mb-4">
-                                  {patient.patientNumber && (
-                                    <div className="flex items-center text-sm font-medium text-secondary-800">
-                                      <UserCheck className="w-4 h-4 mr-2 text-blue-500" />
-                                      Patient N° {patient.patientNumber}
-                                    </div>
-                                  )}
-                                  <div className="flex items-center text-sm text-secondary-600">
-                                    <Mail className="w-4 h-4 mr-2" />
-                                    {patient.email}
-                                  </div>
-                                  {patient.phone && (
-                                    <div className="flex items-center text-sm text-secondary-600">
-                                      <Phone className="w-4 h-4 mr-2" />
-                                      {patient.phone}
-                                    </div>
-                                  )}
-                                  {patient.birthDate && (
-                                    <div className="flex items-center text-sm text-secondary-600">
-                                      <Calendar className="w-4 h-4 mr-2" />
-                                      {new Date(patient.birthDate).toLocaleDateString('fr-FR')}
-                                    </div>
-                                  )}
-                                  {patient.address && (
-                                    <div className="flex items-center text-sm text-secondary-600">
-                                      <MapPin className="w-4 h-4 mr-2" />
-                                      {patient.address}
-                                    </div>
-                                  )}
-                                  {patient.nombreDeSeance !== undefined && (
-                                    <div className="flex items-center text-sm text-secondary-600">
-                                      <Calendar className="w-4 h-4 mr-2" />
-                                      Séances restantes: {patient.nombreDeSeance}
-                                    </div>
-                                  )}
-                                  {patient.pathologies && patient.pathologies.length > 0 && (
-                                    <div className="flex items-start text-sm text-secondary-600">
-                                      <AlertTriangle className="w-4 h-4 mr-2 mt-1" />
-                                      <div>
-                                        <span className="font-medium">Pathologies:</span>
-                                        <ul className="list-disc list-inside ml-4">
-                                          {patient.pathologies.map((p, index) => (
-                                            <li key={index}>{p.name}</li>
-                                          ))}
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="border-t pt-4">
-                                  <div className="mt-3 flex items-center justify-end">
-                                    <span className={`px-2 py-1 rounded-full text-xs ${patient.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                      {patient.isActive ? 'Actif' : 'Inactif'}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                  
-                        {/* Appointment Scheduling Modal */}
-                        {showAppointmentModal && selectedPatientForAppointment && (
-                          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                            <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                              <h2 className="text-lg font-semibold mb-4">Prendre Rendez-vous pour {selectedPatientForAppointment.firstName} {selectedPatientForAppointment.lastName}</h2>
-                              <form onSubmit={handleScheduleAppointment} className="space-y-4">
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                                  <input type="date" name="date" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Heure</label>
-                                  <input type="time" name="time" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Service</label>
-                                  <select name="service" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
-                                    <option value="">Sélectionner un service</option>
-                                    {services.map(service => (
-                                      <option key={service._id} value={service._id}>{service.name} ({service.duration} min)</option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Salle</label>
-                                  <select name="room" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
-                                    <option value="">Sélectionner une salle</option>
-                                    {rooms.map(room => (
-                                      <option key={room._id} value={room._id}>{room.name} ({room.number})</option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
-                                  <select name="status" className="w-full px-3 py-2 border border-gray-300 rounded-lg" defaultValue="pending">
-                                    <option value="pending">En attente</option>
-                                    <option value="confirmed">Confirmé</option>
-                                    <option value="completed">Terminé</option>
-                                    <option value="cancelled">Annulé</option>
-                                  </select>
-                                </div>
-                                <div className="flex space-x-3 pt-4">
-                                  <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">Planifier</button>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => setShowAppointmentModal(false)}
-                                    className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
-                                  >
-                                    Annuler
-                                  </button>
-                                </div>
-                              </form>
-                            </div>
-                          </div>
-                        )}
-                  
-                        {/* Document Upload Modal */}
-                        {showDocumentModal && selectedPatientForDocument && (
-                          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                            <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                              <h2 className="text-lg font-semibold mb-4">Ajouter Document pour {selectedPatientForDocument.firstName} {selectedPatientForDocument.lastName}</h2>
-                              <form onSubmit={handleUploadDocument} className="space-y-4">
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Fichier</label>
-                                  <input type="file" name="document" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                  <textarea name="description" className="w-full px-3 py-2 border border-gray-300 rounded-lg" rows={3}></textarea>
-                                </div>
-                                <div className="flex space-x-3 pt-4">
-                                  <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">Uploader</button>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => setShowDocumentModal(false)}
-                                    className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
-                                  >
-                                    Annuler
-                                  </button>
-                                </div>
-                              </form>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  };
+                                                      <button 
+                                                        className="text-purple-600 hover:text-purple-800" 
+                                                        title="Voir Paiements"
+                                                        onClick={() => {
+                                                          setSelectedPatientForPayments(patient);
+                                                          setShowPaymentsModal(true);
+                                                        }}
+                                                      >
+                                                        <DollarSign className="w-4 h-4" />
+                                                      </button>
+                                                    </div>
+                                                  </div>
+                                                  <div className="space-y-2 mb-4">
+                                                    {patient.patientNumber && (
+                                                      <div className="flex items-center text-sm font-medium text-secondary-800">
+                                                        <UserCheck className="w-4 h-4 mr-2 text-blue-500" />
+                                                        Patient N° {patient.patientNumber}
+                                                      </div>
+                                                    )}
+                                                    <div className="flex items-center text-sm text-secondary-600">
+                                                      <Mail className="w-4 h-4 mr-2" />
+                                                      {patient.email}
+                                                    </div>
+                                                    {patient.phone && (
+                                                      <div className="flex items-center text-sm text-secondary-600">
+                                                        <Phone className="w-4 h-4 mr-2" />
+                                                        {patient.phone}
+                                                      </div>
+                                                    )}
+                                                    {patient.birthDate && (
+                                                      <div className="flex items-center text-sm text-secondary-600">
+                                                        <Calendar className="w-4 h-4 mr-2" />
+                                                        {new Date(patient.birthDate).toLocaleDateString('fr-FR')}
+                                                      </div>
+                                                    )}
+                                                    {patient.address && (
+                                                      <div className="flex items-center text-sm text-secondary-600">
+                                                        <MapPin className="w-4 h-4 mr-2" />
+                                                        {patient.address}
+                                                      </div>
+                                                    )}
+                                                    {patient.nombreDeSeance !== undefined && (
+                                                      <div className="flex items-center text-sm text-secondary-600">
+                                                        <Calendar className="w-4 h-4 mr-2" />
+                                                        Séances restantes: {patient.nombreDeSeance}
+                                                      </div>
+                                                    )}
+                                                    {patient.pathologies && patient.pathologies.length > 0 && (
+                                                      <div className="flex items-start text-sm text-secondary-600">
+                                                        <AlertTriangle className="w-4 h-4 mr-2 mt-1" />
+                                                        <div>
+                                                          <span className="font-medium">Pathologies:</span>
+                                                          <ul className="list-disc list-inside ml-4">
+                                                            {patient.pathologies.map((p, index) => (
+                                                              <li key={index}>{p.name}</li>
+                                                            ))}
+                                                          </ul>
+                                                        </div>
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                  <div className="border-t pt-4">
+                                                    <div className="mt-3 flex items-center justify-end">
+                                                      <span className={`px-2 py-1 rounded-full text-xs ${patient.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                        {patient.isActive ? 'Actif' : 'Inactif'}
+                                                      </span>
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              ))
+                                            )}
+                                          </div>
+                                    
+                                          {/* Appointment Scheduling Modal */}
+                                          {showAppointmentModal && selectedPatientForAppointment && (
+                                            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                                              <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                                                <h2 className="text-lg font-semibold mb-4">Prendre Rendez-vous pour {selectedPatientForAppointment.firstName} {selectedPatientForAppointment.lastName}</h2>
+                                                <form onSubmit={handleScheduleAppointment} className="space-y-4">
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                                                    <input type="date" name="date" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
+                                                  </div>
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Heure</label>
+                                                    <input type="time" name="time" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
+                                                  </div>
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Service</label>
+                                                    <select name="service" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                                                      <option value="">Sélectionner un service</option>
+                                                      {services.map(service => (
+                                                        <option key={service._id} value={service._id}>{service.name} ({service.duration} min)</option>
+                                                      ))}
+                                                    </select>
+                                                  </div>
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Salle</label>
+                                                    <select name="room" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                                                      <option value="">Sélectionner une salle</option>
+                                                      {rooms.map(room => (
+                                                        <option key={room._id} value={room._id}>{room.name} ({room.number})</option>
+                                                      ))}
+                                                    </select>
+                                                  </div>
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
+                                                    <select name="status" className="w-full px-3 py-2 border border-gray-300 rounded-lg" defaultValue="pending">
+                                                      <option value="pending">En attente</option>
+                                                      <option value="confirmed">Confirmé</option>
+                                                      <option value="completed">Terminé</option>
+                                                      <option value="cancelled">Annulé</option>
+                                                    </select>
+                                                  </div>
+                                                  <div className="flex space-x-3 pt-4">
+                                                    <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">Planifier</button>
+                                                    <button 
+                                                      type="button" 
+                                                      onClick={() => setShowAppointmentModal(false)}
+                                                      className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                                                    >
+                                                      Annuler
+                                                    </button>
+                                                  </div>
+                                                </form>
+                                              </div>
+                                            </div>
+                                          )}
+                                    
+                                          {/* Document Upload Modal */}
+                                          {showDocumentModal && selectedPatientForDocument && (
+                                            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                                              <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                                                <h2 className="text-lg font-semibold mb-4">Ajouter Document pour {selectedPatientForDocument.firstName} {selectedPatientForDocument.lastName}</h2>
+                                                <form onSubmit={handleUploadDocument} className="space-y-4">
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Fichier</label>
+                                                    <input type="file" name="document" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
+                                                  </div>
+                                                  <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                                                    <textarea name="description" className="w-full px-3 py-2 border border-gray-300 rounded-lg" rows={3}></textarea>
+                                                  </div>
+                                                  <div className="flex space-x-3 pt-4">
+                                                    <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">Uploader</button>
+                                                    <button 
+                                                      type="button" 
+                                                      onClick={() => setShowDocumentModal(false)}
+                                                      className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                                                    >
+                                                      Annuler
+                                                    </button>
+                                                  </div>
+                                                </form>
+                                              </div>
+                                            </div>
+                                          )}
+                                    
+                                          {/* Patient Payments Modal */}
+                                          {showPaymentsModal && selectedPatientForPayments && (
+                                            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                                              <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                                                <h2 className="text-lg font-semibold mb-4">Paiements de {selectedPatientForPayments.firstName} {selectedPatientForPayments.lastName}</h2>
+                                                <PatientPayments patientId={selectedPatientForPayments._id} />
+                                                <div className="flex justify-end mt-4">
+                                                  <button 
+                                                    type="button" 
+                                                    onClick={() => setShowPaymentsModal(false)}
+                                                    className="bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400"
+                                                  >
+                                                    Fermer
+                                                  </button>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    };
