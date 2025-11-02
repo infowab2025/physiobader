@@ -83,7 +83,8 @@ const createPayment = async (req, res) => {
       method,
       transactionId,
       notes,
-      status: 'completed'
+      status: 'completed',
+      receiptNumber: `REC-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`
     });
 
     await payment.save();

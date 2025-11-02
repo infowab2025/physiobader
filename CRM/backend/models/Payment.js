@@ -4,7 +4,7 @@ const paymentSchema = new mongoose.Schema({
   appointment: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Appointment',
-    required: true
+    required: false // Made optional to allow payments not tied to a specific appointment
   },
   patient: {
     type: mongoose.Schema.Types.ObjectId,
