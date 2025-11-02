@@ -11,7 +11,7 @@ import {
   CheckCircle,
   XCircle
 } from 'lucide-react';
-import axios from 'axios';
+import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Room {
@@ -66,6 +66,7 @@ const dayLabels = {
 };
 
 export const RoomManagement: React.FC = () => {
+  const { apiClient } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [kines, setKines] = useState<Kine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,7 +100,7 @@ export const RoomManagement: React.FC = () => {
   const fetchRooms = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('rooms');
+      const response = await apiClient.get('rooms');
       let filteredRooms = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
@@ -119,7 +120,7 @@ export const RoomManagement: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await axios.get('users/role/kines');
+      const response = await apiClient.get('users/role/kines');
       setKines(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
@@ -138,7 +139,7 @@ export const RoomManagement: React.FC = () => {
         equipment: newRoom.equipment.filter(eq => eq.trim() !== '')
       };
       
-      await axios.post('rooms', roomData);
+      await apiClient.post('rooms', roomData);
       toast.success('Salle créée avec succès');
       setShowCreateModal(false);
       resetNewRoom();
@@ -150,7 +151,7 @@ export const RoomManagement: React.FC = () => {
 
   const handleUpdateRoom = async (roomId: string, updates: Partial<Room>) => {
     try {
-      await axios.put(`rooms/${roomId}`, updates);
+      await apiClient.put(`rooms/${roomId}`, updates);
       toast.success('Salle mise à jour');
       setEditingRoom(null);
       fetchRooms();
@@ -163,7 +164,7 @@ export const RoomManagement: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette salle ?')) return;
     
     try {
-      await axios.delete(`rooms/${roomId}`);
+      await apiClient.delete(`rooms/${roomId}`);
       toast.success('Salle supprimée');
       fetchRooms();
     } catch (error) {

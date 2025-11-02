@@ -13,7 +13,7 @@ import {
   ToggleRight,
   X
 } from 'lucide-react';
-import { apiClient, ApiResponse } from '../../contexts/AuthContext';
+import { ApiResponse, useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 interface Kine {
@@ -30,6 +30,7 @@ interface Kine {
 }
 
 export const KineManagement: React.FC = () => {
+  const { apiClient } = useAuth();
   const [kines, setKines] = useState<Kine[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
