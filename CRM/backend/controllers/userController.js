@@ -155,6 +155,8 @@ const getPatients = async (req, res) => {
     const patients = await User.find({
       role: 'patient',
       isActive: true
+    }).select('firstName lastName email phone assignedKine'); // Select relevant fields
+
     res.json({ success: true, data: patients });
   } catch (error) {
     console.error('Get patients error:', error);
