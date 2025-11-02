@@ -152,7 +152,7 @@ export const PaymentSystem: React.FC = () => {
 
   const fetchKines = async () => {
     try {
-      const response = await apiClient.get<ApiResponse<Kine[]>>('users/role/kine');
+      const response = await apiClient.get<ApiResponse<Kine[]>>('users/role/kines');
       setKines(response.data.data || []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés:', error);
