@@ -10,7 +10,6 @@ import {
   Filter,
   Download
 } from 'lucide-react';
-import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppointment } from '../../contexts/AppointmentContext';
@@ -54,7 +53,7 @@ const MONTHS = [
 ];
 
 export const AppointmentCalendar: React.FC = () => {
-  const { user } = useAuth();
+  const { user, apiClient } = useAuth();
   const { refetchAppointments, triggerRefetch } = useAppointment();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');

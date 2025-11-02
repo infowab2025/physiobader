@@ -8,7 +8,7 @@ const Service = require('../models/Service');
 // @access  Private
 const getAppointments = async (req, res) => {
   try {
-    const { startDate, endDate, status, page = 1, limit = 1000 } = req.query; // Increased default limit
+    const { startDate, endDate, status, isPaid, page = 1, limit = 1000 } = req.query; // Increased default limit
     const filter = {};
 
     // Role-based filtering
