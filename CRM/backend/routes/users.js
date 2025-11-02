@@ -7,6 +7,7 @@ const {
   updateUser,
   deleteUser,
   getKines,
+  getPatients,
   getMyPatients
 } = require('../controllers/userController');
 
