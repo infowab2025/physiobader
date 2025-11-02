@@ -415,19 +415,27 @@ export const PaymentSystem: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-secondary-900">
-                        {payment.appointment.patient.firstName} {payment.appointment.patient.lastName}
+                        {payment.patient.firstName} {payment.patient.lastName}
                       </div>
-                      <div className="text-xs text-gray-500">
-                        Kiné: {payment.appointment.kine.firstName} {payment.appointment.kine.lastName}
-                      </div>
+                      {payment.kine && (
+                        <div className="text-xs text-gray-500">
+                          Kiné: {payment.kine.firstName} {payment.kine.lastName}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-secondary-900">
-                        {payment.appointment.service.name}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {new Date(payment.appointment.date).toLocaleDateString('fr-FR')} à {payment.appointment.time}
-                      </div>
+                      {payment.appointment ? (
+                        <div className="text-sm text-secondary-900">
+                          {payment.appointment.service.name}
+                        </div>
+                      ) : (
+                        <div className="text-sm text-gray-500">Paiement direct</div>
+                      )}
+                      {payment.appointment && (
+                        <div className="text-xs text-gray-500">
+                          {new Date(payment.appointment.date).toLocaleDateString('fr-FR')} à {payment.appointment.time}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-secondary-900">
