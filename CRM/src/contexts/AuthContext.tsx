@@ -39,7 +39,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Configure axios defaults
 const API_URL = import.meta.env.VITE_API_URL || 'http://35.180.66.192:9000/api';
 console.log(API_URL);
-export const apiClient = axios.create({
+export let apiClient = axios.create({
   baseURL: API_URL,
   timeout: 10000,
   headers: {
@@ -50,10 +50,6 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
     return config;
   },
   (error) => {
@@ -101,6 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.log('✅ AuthContext: Token valid for', response.data.user.email);
           setUser(response.data.user);
           setToken(storedToken);
+          apiClient.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
         } catch (error: any) {
           console.error('❌ AuthContext: Token check failed', error);
           localStorage.removeItem('token');
@@ -128,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(userData);
+      apiClient.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
@@ -179,6 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
+    delete apiClient.defaults.headers.common['Authorization'];
     toast.success('Déconnexion réussie');
   };
 

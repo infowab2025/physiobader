@@ -7,9 +7,7 @@ const bcrypt = require('bcryptjs');
 // @access  Private (Admin)
 const getKines = async (req, res) => {
   try {
-    console.log('Attempting to fetch kines...');
     const kines = await User.find({ role: 'kine' }).select('-password');
-    console.log('Successfully fetched kines:', kines.length);
     res.status(200).json({ success: true, count: kines.length, data: kines });
   } catch (error) {
     console.error('Get kines error:', error);
