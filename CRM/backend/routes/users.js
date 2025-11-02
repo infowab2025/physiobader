@@ -6,7 +6,8 @@ const {
   getUserById,
   updateUser,
   deleteUser,
-  getKines
+  getKines,
+  getMyPatients
 } = require('../controllers/userController');
 
 const router = express.Router();
@@ -20,6 +21,11 @@ router.get('/', auth, authorize('admin'), getUsers);
 // @desc    Get kines
 // @access  Private
 router.get('/role/kines', auth, getKines);
+
+// @route   GET /api/users/my-patients
+// @desc    Get patients assigned to the authenticated kine
+// @access  Private (Kine only)
+router.get('/my-patients', auth, authorize('kine'), getMyPatients);
 
 // @route   GET /api/users/:id
 // @desc    Get user by ID
