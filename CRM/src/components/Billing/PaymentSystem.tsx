@@ -162,7 +162,9 @@ export const PaymentSystem: React.FC = () => {
 
   const fetchAppointments = async () => {
     try {
-      const response = await apiClient.get<ApiResponse<Appointment[]>>('appointments');
+      const response = await apiClient.get<ApiResponse<Appointment[]>>('appointments', {
+        params: { isPaid: false }
+      });
       setAppointments(response.data.data || []);
     } catch (error) {
       console.error('Erreur lors du chargement des rendez-vous:', error);

@@ -27,6 +27,7 @@ const getAppointments = async (req, res) => {
     }
 
     if (status) filter.status = status;
+    if (isPaid !== undefined) filter.isPaid = isPaid === 'true';
 
     const appointments = await Appointment.find(filter)
       .populate('patient', 'firstName lastName email phone')
