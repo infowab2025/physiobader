@@ -1,5 +1,6 @@
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
+const { normalizePhoneNumber } = require('../utils/phone');
 
 // @desc    Get all users
 // @route   GET /api/users
@@ -78,8 +79,13 @@ const updateUser = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const { nombreDeSeance, pathologies, assignedKine, ...otherFields } = req.body;
+    const { nombreDeSeance, pathologies, assignedKine, phone, ...otherFields } = req.body;
     const updateFields = { ...otherFields };
+
+    if (phone !== undefined) {
+      const normalisedPhone = normalizePhoneNumber(phone);
+      updateFields.phone = normalisedPhone || null;
+    }
 
     if (nombreDeSeance !== undefined) {
       updateFields.nombreDeSeance = Number(nombreDeSeance);

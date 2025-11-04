@@ -14,7 +14,8 @@ import {
   AlertCircle,
   Phone,
   Mail,
-  Eye
+  Eye,
+  MessageCircle
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -95,6 +96,7 @@ export const AppointmentManagement: React.FC = () => {
     notes: '',
     discount: 0
   });
+  const [sendingWhatsAppId, setSendingWhatsAppId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAppointments();
@@ -185,6 +187,18 @@ export const AppointmentManagement: React.FC = () => {
       fetchAppointments();
     } catch (error) {
       toast.error('Erreur lors de la suppression');
+    }
+  };
+
+  const handleSendWhatsApp = async (appointmentId: string) => {
+    try {
+      setSendingWhatsAppId(appointmentId);
+      await apiClient.post(`appointments/${appointmentId}/notify`);
+      toast.success('Notification WhatsApp envoyée');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Envoi WhatsApp impossible');
+    } finally {
+      setSendingWhatsAppId(null);
     }
   };
 
@@ -417,6 +431,14 @@ export const AppointmentManagement: React.FC = () => {
                           title="Voir détails"
                         >
                           <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleSendWhatsApp(appointment._id)}
+                          className="text-green-600 hover:text-green-800 disabled:opacity-50"
+                          title="Envoyer sur WhatsApp"
+                          disabled={sendingWhatsAppId === appointment._id}
+                        >
+                          <MessageCircle className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => setEditingAppointment(appointment)}
@@ -749,12 +771,21 @@ export const AppointmentManagement: React.FC = () => {
             )}
 
             <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => setSelectedAppointment(null)}
-                className="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition-colors"
-              >
-                Fermer
-              </button>
+              <div className="flex space-x-3">
+                <button
+                  onClick={() => handleSendWhatsApp(selectedAppointment._id)}
+                  className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                  disabled={sendingWhatsAppId === selectedAppointment._id}
+                >
+                  {sendingWhatsAppId === selectedAppointment._id ? 'Envoi...' : 'Envoyer WhatsApp'}
+                </button>
+                <button
+                  onClick={() => setSelectedAppointment(null)}
+                  className="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition-colors"
+                >
+                  Fermer
+                </button>
+              </div>
             </div>
           </div>
         </div>

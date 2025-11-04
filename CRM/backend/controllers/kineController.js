@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const { validationResult } = require('express-validator');
 const bcrypt = require('bcryptjs');
+const { normalizePhoneNumber } = require('../utils/phone');
 
 // @desc    Get all kines
 // @route   GET /api/kines
@@ -47,13 +48,15 @@ const createKine = async (req, res) => {
       return res.status(400).json({ message: 'Kine with that email already exists' });
     }
 
+    const normalisedPhone = normalizePhoneNumber(phone);
+
     kine = new User({
       firstName,
       lastName,
       email,
       password,
       role: 'kine',
-      phone,
+      phone: normalisedPhone,
       specialization,
       commissionRate,
       isAvailable
@@ -87,7 +90,10 @@ const updateKine = async (req, res) => {
     kine.firstName = req.body.firstName || kine.firstName;
     kine.lastName = req.body.lastName || kine.lastName;
     kine.email = req.body.email || kine.email;
-    kine.phone = req.body.phone || kine.phone;
+    if (req.body.phone !== undefined) {
+      const normalisedPhone = normalizePhoneNumber(req.body.phone);
+      kine.phone = normalisedPhone || null;
+    }
     kine.specialization = req.body.specialization || kine.specialization;
     kine.commissionRate = req.body.commissionRate !== undefined ? req.body.commissionRate : kine.commissionRate;
     kine.isAvailable = req.body.isAvailable !== undefined ? req.body.isAvailable : kine.isAvailable;

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { normalizePhoneForApi } from '../utils/phone';
 
 interface User {
   id: string;
@@ -155,8 +156,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log('📝 AuthContext: Register attempt for', userData.email, 'with role', userData.role);
     try {
       setIsLoading(true);
-      
-      const response = await apiClient.post('/auth/register', userData);
+      const payload: RegisterData = { ...userData };
+      payload.phone = normalizePhoneForApi(userData.phone) || undefined;
+
+      const response = await apiClient.post('/auth/register', payload);
       const { token: newToken, user: newUser } = response.data;
       
       console.log('✅ AuthContext: Register successful for', newUser.email, 'with role', newUser.role);

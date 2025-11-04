@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { normalizePhoneForApi } from '../../utils/phone';
 
 interface Patient {
   _id: string;
@@ -114,8 +115,14 @@ export const PatientManagement: React.FC = () => {
       e.preventDefault();
       const form = e.target as HTMLFormElement;
       const formData = new FormData(form);
-      const data = Object.fromEntries(formData.entries());
+      const data = Object.fromEntries(formData.entries()) as Record<string, string>;
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
+      const phone = normalizePhoneForApi(data.phone as string | undefined);
+      if (phone) {
+        data.phone = phone;
+      } else {
+        delete data.phone;
+      }
       try {
         await apiClient.post('auth/register', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies, assignedKine }); // Added default password, pathologies, and assignedKine
         toast.success('Patient créé avec succès');
@@ -131,8 +138,14 @@ export const PatientManagement: React.FC = () => {
       if (!editingPatient) return;
       const form = e.target as HTMLFormElement;
       const formData = new FormData(form);
-      const data = Object.fromEntries(formData.entries());
+      const data = Object.fromEntries(formData.entries()) as Record<string, string>;
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
+      const phone = normalizePhoneForApi(data.phone as string | undefined);
+      if (phone) {
+        data.phone = phone;
+      } else {
+        data.phone = '';
+      }
       try {
         await apiClient.put(`users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies, assignedKine });
         toast.success('Patient mis à jour avec succès');

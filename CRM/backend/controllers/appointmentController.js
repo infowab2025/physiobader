@@ -2,6 +2,8 @@ const { validationResult } = require('express-validator');
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const Service = require('../models/Service');
+const { sendAppointmentWhatsApp } = require('../services/whatsappService');
+const { normalizePhoneNumber } = require('../utils/phone');
 
 // @desc    Get appointments
 // @route   GET /api/appointments
@@ -110,6 +112,16 @@ const createAppointment = async (req, res) => {
       { path: 'kine', select: 'firstName lastName specialization' },
       { path: 'service', select: 'name category price duration' }
     ]);
+
+    try {
+      const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
+      await sendAppointmentWhatsApp({
+        to: patientPhone,
+        appointment
+      });
+    } catch (notifyError) {
+      console.error('WhatsApp notification error:', notifyError.response?.data || notifyError.message);
+    }
 
     res.status(201).json({
       message: 'Appointment created successfully',
@@ -224,10 +236,49 @@ const getAppointmentById = async (req, res) => {
   }
 };
 
+const sendAppointmentNotification = async (req, res) => {
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('patient', 'firstName lastName email phone')
+      .populate('kine', 'firstName lastName specialization')
+      .populate('service', 'name category price duration');
+
+    if (!appointment) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+
+    const userId = req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+    const isPatient = appointment.patient && appointment.patient._id?.toString() === userId;
+    const isKine = appointment.kine && appointment.kine._id?.toString() === userId;
+
+    if (!isAdmin && !isPatient && !isKine) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
+    if (!patientPhone) {
+      return res.status(400).json({ message: 'Numéro de téléphone du patient manquant ou invalide' });
+    }
+
+    await sendAppointmentWhatsApp({
+      to: patientPhone,
+      appointment
+    });
+
+    res.json({ message: 'WhatsApp notification sent successfully' });
+  } catch (error) {
+    console.error('Manual WhatsApp notification error:', error.response?.data || error.message);
+    const errorMessage = error.response?.data?.error || error.response?.data?.message || 'Échec de l\'envoi de la notification WhatsApp';
+    res.status(500).json({ message: errorMessage });
+  }
+};
+
 module.exports = {
   getAppointments,
   createAppointment,
   getAppointmentById,
   updateAppointment,
-  deleteAppointment
+  deleteAppointment,
+  sendAppointmentNotification
 };

@@ -6,7 +6,8 @@ const {
   createAppointment,
   getAppointmentById,
   updateAppointment,
-  deleteAppointment
+  deleteAppointment,
+  sendAppointmentNotification
 } = require('../controllers/appointmentController');
 
 const router = express.Router();
@@ -15,6 +16,11 @@ const router = express.Router();
 // @desc    Get appointments
 // @access  Private
 router.get('/', auth, getAppointments);
+
+// @route   POST /api/appointments/:id/notify
+// @desc    Send WhatsApp notification for an appointment
+// @access  Private
+router.post('/:id/notify', auth, sendAppointmentNotification);
 
 // @route   GET /api/appointments/:id
 // @desc    Get appointment by ID

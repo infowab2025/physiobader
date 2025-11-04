@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { normalizePhoneForApi } from '../../utils/phone';
 
 interface User {
   _id: string;
@@ -82,7 +83,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('auth/register', newUser);
+      const payload = { ...newUser } as typeof newUser & { phone?: string };
+      const phone = normalizePhoneForApi(newUser.phone);
+      if (phone) {
+        payload.phone = phone;
+      } else {
+        delete payload.phone;
+      }
+
+      await apiClient.post('auth/register', payload);
       toast.success('Utilisateur créé avec succès');
       setShowCreateModal(false);
       setNewUser({
@@ -104,7 +113,13 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
 
   const handleUpdateUser = async (userId: string, updates: Partial<User>) => {
     try {
-      await apiClient.put(`users/${userId}`, updates);
+      const payload: Partial<User> = { ...updates };
+      if (updates.phone !== undefined) {
+        const phone = normalizePhoneForApi(updates.phone);
+        payload.phone = phone || '';
+      }
+
+      await apiClient.put(`users/${userId}`, payload);
       toast.success('Utilisateur mis à jour');
       setEditingUser(null);
       fetchUsers();

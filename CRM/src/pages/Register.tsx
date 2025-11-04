@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Lock, Mail, Phone, AlertCircle, UserCheck, Users } from 'lucide-react';
+import { normalizePhoneForApi } from '../utils/phone';
 import logo from '../public/logo.jpeg';
 
 interface RegisterForm {
@@ -47,6 +48,12 @@ export const Register: React.FC = () => {
     try {
       setIsLoading(true);
       const { confirmPassword, ...userData } = data;
+      const phone = normalizePhoneForApi(userData.phone);
+      if (phone) {
+        userData.phone = phone;
+      } else {
+        delete userData.phone;
+      }
       await registerUser(userData);
       console.log('✅ Registration successful for email:', data.email);
       

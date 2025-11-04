@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ApiResponse, useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { normalizePhoneForApi } from '../../utils/phone';
 
 interface Kine {
   _id: string;
@@ -75,7 +76,15 @@ export const KineManagement: React.FC = () => {
   const handleCreateKine = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await apiClient.post<ApiResponse<Kine>>('kines', newKine);
+      const payload = { ...newKine };
+      const phone = normalizePhoneForApi(newKine.phone);
+      if (phone) {
+        payload.phone = phone;
+      } else {
+        delete payload.phone;
+      }
+
+      const response = await apiClient.post<ApiResponse<Kine>>('kines', payload);
       if (response.data.success) {
         toast.success('Kinésithérapeute créé avec succès');
         setShowCreateModal(false);
@@ -95,7 +104,13 @@ export const KineManagement: React.FC = () => {
 
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
-    const data = Object.fromEntries(formData.entries());
+    const data = Object.fromEntries(formData.entries()) as Record<string, string>;
+    const phone = normalizePhoneForApi(data.phone as string | undefined);
+    if (phone) {
+      data.phone = phone;
+    } else {
+      data.phone = '';
+    }
 
     try {
       const response = await apiClient.put<ApiResponse<Kine>>(`kines/${editingKine._id}`, data);

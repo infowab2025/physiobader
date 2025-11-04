@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
+const { normalizePhoneNumber } = require('../utils/phone');
 
 // Generate JWT token
 const generateToken = (userId) => {
@@ -39,7 +40,7 @@ const register = async (req, res) => {
       email,
       password,
       role,
-      phone
+      phone: normalizePhoneNumber(phone)
     };
 
     // Add role-specific fields
