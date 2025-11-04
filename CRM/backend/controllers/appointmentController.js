@@ -113,14 +113,45 @@ const createAppointment = async (req, res) => {
       { path: 'service', select: 'name category price duration' }
     ]);
 
-    try {
-      const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
-      await sendAppointmentWhatsApp({
-        to: patientPhone,
-        appointment
-      });
-    } catch (notifyError) {
-      console.error('WhatsApp notification error:', notifyError.response?.data || notifyError.message);
+    const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
+
+    if (!patientPhone) {
+      const whatsappNotification = {
+        status: 'failed',
+        lastSentAt: new Date(),
+        messageId: null,
+        error: 'Numéro de téléphone du patient manquant'
+      };
+      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+      appointment.whatsappNotification = whatsappNotification;
+    } else {
+      try {
+        const response = await sendAppointmentWhatsApp({
+          to: patientPhone,
+          appointment
+        });
+
+        const messageId = response?.messages?.[0]?.id || null;
+        const whatsappNotification = {
+          status: 'sent',
+          lastSentAt: new Date(),
+          messageId,
+          error: null
+        };
+        await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+        appointment.whatsappNotification = whatsappNotification;
+      } catch (notifyError) {
+        const errorDetail = notifyError.response?.data?.error || notifyError.response?.data || notifyError.message;
+        console.error('WhatsApp notification error:', errorDetail);
+        const whatsappNotification = {
+          status: 'failed',
+          lastSentAt: new Date(),
+          messageId: null,
+          error: typeof errorDetail === 'string' ? errorDetail : JSON.stringify(errorDetail)
+        };
+        await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+        appointment.whatsappNotification = whatsappNotification;
+      }
     }
 
     res.status(201).json({
@@ -258,15 +289,45 @@ const sendAppointmentNotification = async (req, res) => {
 
     const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
     if (!patientPhone) {
-      return res.status(400).json({ message: 'Numéro de téléphone du patient manquant ou invalide' });
+      const whatsappNotification = {
+        status: 'failed',
+        lastSentAt: new Date(),
+        messageId: null,
+        error: 'Numéro de téléphone du patient manquant'
+      };
+      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+      return res.status(400).json({ message: whatsappNotification.error });
     }
 
-    await sendAppointmentWhatsApp({
-      to: patientPhone,
-      appointment
-    });
+    try {
+      const response = await sendAppointmentWhatsApp({
+        to: patientPhone,
+        appointment
+      });
 
-    res.json({ message: 'WhatsApp notification sent successfully' });
+      const messageId = response?.messages?.[0]?.id || null;
+      const whatsappNotification = {
+        status: 'sent',
+        lastSentAt: new Date(),
+        messageId,
+        error: null
+      };
+      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+
+      res.json({ message: 'WhatsApp notification sent successfully', messageId });
+    } catch (error) {
+      const errorDetail = error.response?.data?.error || error.response?.data || error.message;
+      console.error('Manual WhatsApp notification error:', errorDetail);
+      const whatsappNotification = {
+        status: 'failed',
+        lastSentAt: new Date(),
+        messageId: null,
+        error: typeof errorDetail === 'string' ? errorDetail : JSON.stringify(errorDetail)
+      };
+      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
+      const errorMessage = typeof errorDetail === 'string' ? errorDetail : 'Échec de l\'envoi de la notification WhatsApp';
+      res.status(500).json({ message: errorMessage });
+    }
   } catch (error) {
     console.error('Manual WhatsApp notification error:', error.response?.data || error.message);
     const errorMessage = error.response?.data?.error || error.response?.data?.message || 'Échec de l\'envoi de la notification WhatsApp';

@@ -62,6 +62,7 @@ const sendAppointmentWhatsApp = async ({ to, appointment }) => {
     });
 
     console.log('WhatsApp message sent', response.data);
+    return response.data;
   } catch (error) {
     const details = error.response?.data || error.message;
     console.error('Failed to send WhatsApp message', details);

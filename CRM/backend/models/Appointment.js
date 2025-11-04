@@ -57,6 +57,16 @@ const appointmentSchema = new mongoose.Schema({
     type: Number,
     required: true,
     min: 0
+  },
+  whatsappNotification: {
+    status: {
+      type: String,
+      enum: ['pending', 'sent', 'failed'],
+      default: 'pending'
+    },
+    lastSentAt: Date,
+    messageId: String,
+    error: String
   }
 }, {
   timestamps: true

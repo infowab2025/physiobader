@@ -53,6 +53,12 @@ interface Appointment {
   isPaid: boolean;
   paymentMethod?: string;
   createdAt: string;
+  whatsappNotification?: {
+    status: 'pending' | 'sent' | 'failed';
+    lastSentAt?: string;
+    messageId?: string;
+    error?: string | null;
+  };
 }
 
 interface CreateAppointmentForm {
@@ -97,6 +103,15 @@ export const AppointmentManagement: React.FC = () => {
     discount: 0
   });
   const [sendingWhatsAppId, setSendingWhatsAppId] = useState<string | null>(null);
+
+  const refreshSelectedAppointment = async (appointmentId: string) => {
+    try {
+      const response = await apiClient.get(`appointments/${appointmentId}`);
+      setSelectedAppointment(response.data);
+    } catch (error) {
+      console.error('Erreur lors du rafraîchissement du rendez-vous sélectionné');
+    }
+  };
 
   useEffect(() => {
     fetchAppointments();
@@ -195,6 +210,10 @@ export const AppointmentManagement: React.FC = () => {
       setSendingWhatsAppId(appointmentId);
       await apiClient.post(`appointments/${appointmentId}/notify`);
       toast.success('Notification WhatsApp envoyée');
+      await fetchAppointments();
+      if (selectedAppointment && selectedAppointment._id === appointmentId) {
+        await refreshSelectedAppointment(appointmentId);
+      }
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Envoi WhatsApp impossible');
     } finally {
@@ -242,6 +261,27 @@ export const AppointmentManagement: React.FC = () => {
       case 'no_show': return <AlertCircle className="w-4 h-4 text-gray-500" />;
       default: return null;
     }
+  };
+
+  const formatWhatsAppStatus = (status?: 'pending' | 'sent' | 'failed') => {
+    switch (status) {
+      case 'sent':
+        return 'Dernier envoi réussi';
+      case 'failed':
+        return 'Dernier envoi échoué';
+      case 'pending':
+        return 'Aucun envoi effectué';
+      default:
+        return 'Statut inconnu';
+    }
+  };
+
+  const formatDateTime = (value?: string) => {
+    if (!value) return '—';
+    return new Date(value).toLocaleString('fr-FR', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    });
   };
 
   const selectedService = services.find(s => s._id === newAppointment.serviceId);
@@ -434,11 +474,17 @@ export const AppointmentManagement: React.FC = () => {
                         </button>
                         <button
                           onClick={() => handleSendWhatsApp(appointment._id)}
-                          className="text-green-600 hover:text-green-800 disabled:opacity-50"
-                          title="Envoyer sur WhatsApp"
+                          className={`text-green-600 hover:text-green-800 disabled:opacity-50 ${appointment.whatsappNotification?.status === 'failed' ? 'animate-pulse' : ''}`}
+                          title={
+                            appointment.whatsappNotification?.status === 'sent'
+                              ? 'Dernier envoi réussi'
+                              : appointment.whatsappNotification?.status === 'failed'
+                                ? 'Dernier envoi échoué'
+                                : 'Envoyer sur WhatsApp'
+                          }
                           disabled={sendingWhatsAppId === appointment._id}
                         >
-                          <MessageCircle className="w-4 h-4" />
+                          <MessageCircle className={`w-4 h-4 ${appointment.whatsappNotification?.status === 'sent' ? 'text-green-600' : ''}`} />
                         </button>
                         <button
                           onClick={() => setEditingAppointment(appointment)}
@@ -736,11 +782,11 @@ export const AppointmentManagement: React.FC = () => {
                   </div>
                 </div>
 
-                <div>
-                  <h3 className="font-medium text-secondary-900 mb-2">Paiement</h3>
-                  <div className="bg-gray-50 p-3 rounded-lg">
-                    <div className="flex justify-between mb-1">
-                      <span>Prix:</span>
+              <div>
+                <h3 className="font-medium text-secondary-900 mb-2">Paiement</h3>
+                <div className="bg-gray-50 p-3 rounded-lg">
+                  <div className="flex justify-between mb-1">
+                    <span>Prix:</span>
                       <span>{selectedAppointment.amount} DH</span>
                     </div>
                     {selectedAppointment.discount > 0 && (
@@ -755,10 +801,36 @@ export const AppointmentManagement: React.FC = () => {
                     </div>
                     <div className={`text-sm mt-2 ${selectedAppointment.isPaid ? 'text-green-600' : 'text-red-600'}`}>
                       {selectedAppointment.isPaid ? '✓ Payé' : '✗ Non payé'}
-                    </div>
-                  </div>
                 </div>
               </div>
+
+              <div>
+                <h3 className="font-medium text-secondary-900 mb-2">Notification WhatsApp</h3>
+                <div className="bg-gray-50 p-3 rounded-lg space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span>Statut:</span>
+                    <span className={`text-sm font-medium ${selectedAppointment.whatsappNotification?.status === 'sent' ? 'text-green-600' : selectedAppointment.whatsappNotification?.status === 'failed' ? 'text-red-600' : 'text-gray-600'}`}>
+                      {formatWhatsAppStatus(selectedAppointment.whatsappNotification?.status)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span>Dernier envoi:</span>
+                    <span>{formatDateTime(selectedAppointment.whatsappNotification?.lastSentAt)}</span>
+                  </div>
+                  {selectedAppointment.whatsappNotification?.messageId && (
+                    <div className="text-xs text-gray-500 break-all">
+                      ID message: {selectedAppointment.whatsappNotification.messageId}
+                    </div>
+                  )}
+                  {selectedAppointment.whatsappNotification?.error && (
+                    <div className="text-xs text-red-600">
+                      Erreur: {selectedAppointment.whatsappNotification.error}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
             </div>
 
             {selectedAppointment.notes && (
