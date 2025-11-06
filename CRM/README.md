@@ -92,6 +92,11 @@ Les anciennes notifications applicatives restent disponibles via `channel=app`.
 # Installer les dépendances
 npm run install-all
 
+# (optionnel) injecter les données démo (admin/kine/patient/services)
+cd backend
+SEED_DATABASE=true node seedData.js
+cd ..
+
 # Démarrer backend + frontend (port 9000 pour l'API, 5173 pour le front)
 npm run dev
 ```

@@ -24,6 +24,9 @@ const { verifyTwilioCredentials } = require('./services/whatsappService');
 
 const USE_IN_MEMORY_DB = process.env.USE_IN_MEMORY_DB === 'true';
 const SHOULD_SEED_DATABASE = process.env.SEED_DATABASE === 'true';
+if (!SHOULD_SEED_DATABASE) {
+  console.log('ℹ️  Database seeding disabled (SEED_DATABASE=false). Set to true temporarily if you need demo data.');
+}
 
 const app = express();
 
