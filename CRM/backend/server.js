@@ -210,7 +210,7 @@ async function seedInitialData() {
       email: 'fatima@example.com',
       password: 'patient123',
       role: 'patient',
-      phone: '+212 6 03 9114 16',
+      phone: '+212 6 03 91 14 16',
       address: 'Casablanca, Maroc',
       birthDate: new Date('1985-03-15'),
       patientNumber: 1,
@@ -565,12 +565,12 @@ async function ensureBaselineData() {
     });
 
     await ensureAccount({
-      firstName: 'Fatima',
-      lastName: 'Zahra',
+      firstName: 'Yssir',
+      lastName: 'bakhalek',
       email: process.env.DEFAULT_PATIENT_EMAIL || 'patient@kinecare.com',
       password: process.env.DEFAULT_PATIENT_PASSWORD || 'patient123',
       role: 'patient',
-      phone: '+212699887766',
+      phone: '+212603911416',
       address: 'Casablanca, Maroc',
       assignedKine: kine._id,
       nombreDeSeance: 10,
