@@ -115,4 +115,4 @@ Le worker de rappel démarre automatiquement avec le serveur backend.
 - Chaque changement d’heure/date sur un rendez-vous re-planifie automatiquement la notification de rappel.
 - En cas d’indisponibilité Twilio, les notifications passent en `failed` et apparaissent dans la vue admin pour reprise manuelle.
 - Le seeding automatique est désactivé par défaut (`SEED_DATABASE=false`). Activez-le seulement pour une base vierge ou pour des tests locaux.
-- Un contrôle automatique (`ENSURE_BASELINE_DATA=true`) s’assure qu’un admin/kine/patient ainsi qu’un jeu minimal de services et contenu vitrine existent toujours.
+- Un contrôle automatique (`ENSURE_BASELINE_DATA=true`) s’assure qu’un admin/kine/patient ainsi qu’un jeu minimal de services, matériel, salles et contenu vitrine existent toujours.

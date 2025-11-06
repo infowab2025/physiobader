@@ -161,6 +161,8 @@ async function seedInitialData() {
   try {
     const User = require('./models/User');
     const Service = require('./models/Service');
+    const Equipment = require('./models/Equipment');
+    const Room = require('./models/Room');
     const SiteSettings = require('./models/SiteSettings');
     const SiteContent = require('./models/SiteContent');
     const PublicService = require('./models/PublicService');
@@ -529,6 +531,12 @@ async function ensureBaselineData() {
         category: 'soins_visage',
         price: 500,
         duration: 60
+      },
+      {
+        name: 'Drainage Lymphatique',
+        category: 'drainage',
+        price: 300,
+        duration: 50
       }
     ];
 
@@ -539,6 +547,76 @@ async function ensureBaselineData() {
         console.log(`✅ Created default service: ${service.name}`);
       } else {
         console.log(`ℹ️  Service already present: ${service.name}`);
+      }
+    }
+
+    const equipments = [
+      {
+        name: 'Table de massage premium',
+        description: 'Table pliante réglable pour séances de rééducation',
+        quantity: 4,
+        status: 'disponible'
+      },
+      {
+        name: 'Appareil d\'électrothérapie',
+        description: 'Matériel de stimulation musculaire',
+        quantity: 2,
+        status: 'disponible'
+      }
+    ];
+
+    for (const equipment of equipments) {
+      const existingEquipment = await Equipment.findOne({ name: equipment.name });
+      if (!existingEquipment) {
+        await Equipment.create(equipment);
+        console.log(`✅ Created default equipment: ${equipment.name}`);
+      } else {
+        console.log(`ℹ️  Equipment already present: ${equipment.name}`);
+      }
+    }
+
+    const rooms = [
+      {
+        name: 'Salle de soins 1',
+        number: 'R-101',
+        capacity: 1,
+        equipment: ['Table de massage premium'],
+        specializations: ['reeducation', 'drainage'],
+        schedule: {
+          monday: { start: '08:00', end: '19:00', isOpen: true },
+          tuesday: { start: '08:00', end: '19:00', isOpen: true },
+          wednesday: { start: '08:00', end: '19:00', isOpen: true },
+          thursday: { start: '08:00', end: '19:00', isOpen: true },
+          friday: { start: '08:00', end: '19:00', isOpen: true },
+          saturday: { start: '09:00', end: '17:00', isOpen: true },
+          sunday: { start: '10:00', end: '16:00', isOpen: false }
+        }
+      },
+      {
+        name: 'Cabine esthétique',
+        number: 'R-201',
+        capacity: 1,
+        equipment: ['Appareil d\'électrothérapie'],
+        specializations: ['soins_visage'],
+        schedule: {
+          monday: { start: '09:00', end: '18:00', isOpen: true },
+          tuesday: { start: '09:00', end: '18:00', isOpen: true },
+          wednesday: { start: '09:00', end: '18:00', isOpen: true },
+          thursday: { start: '09:00', end: '18:00', isOpen: true },
+          friday: { start: '09:00', end: '18:00', isOpen: true },
+          saturday: { start: '09:00', end: '16:00', isOpen: true },
+          sunday: { start: '10:00', end: '15:00', isOpen: false }
+        }
+      }
+    ];
+
+    for (const room of rooms) {
+      const existingRoom = await Room.findOne({ number: room.number });
+      if (!existingRoom) {
+        await Room.create({ ...room, assignedKines: [kine._id] });
+        console.log(`✅ Created default room: ${room.name}`);
+      } else {
+        console.log(`ℹ️  Room already present: ${room.name}`);
       }
     }
 
@@ -590,7 +668,9 @@ async function ensureBaselineData() {
 
     const totalUsers = await User.countDocuments();
     const totalServices = await Service.countDocuments();
-    console.log(`📊 Baseline check complete => users: ${totalUsers}, services: ${totalServices}`);
+    const totalEquipment = await Equipment.countDocuments();
+    const totalRooms = await Room.countDocuments();
+    console.log(`📊 Baseline check complete => users: ${totalUsers}, services: ${totalServices}, equipment: ${totalEquipment}, rooms: ${totalRooms}`);
     console.log(`👤 Admin login: ${(process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com')} / ${(process.env.DEFAULT_ADMIN_PASSWORD || 'admin123')}`);
   } catch (error) {
     console.error('❌ Baseline data verification failed:', error.message || error);
