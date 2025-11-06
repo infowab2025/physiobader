@@ -279,6 +279,64 @@ async function seedInitialData() {
     
     await Service.insertMany(services);
 
+    const equipments = [
+      {
+        name: 'Table de massage premium',
+        description: 'Table pliante réglable pour séances de rééducation',
+        quantity: 4,
+        status: 'disponible'
+      },
+      {
+        name: 'Appareil d\'électrothérapie',
+        description: 'Matériel de stimulation musculaire',
+        quantity: 2,
+        status: 'disponible'
+      }
+    ];
+
+    await Equipment.insertMany(equipments);
+
+    const rooms = [
+      {
+        name: 'Salle de Rééducation 1',
+        number: 'R1',
+        capacity: 2,
+        equipment: ['Table de massage premium', 'Appareil d\'électrothérapie'],
+        specializations: ['reeducation', 'drainage'],
+        assignedKines: [],
+        schedule: {
+          monday: { start: '08:00', end: '18:00', isOpen: true },
+          tuesday: { start: '08:00', end: '18:00', isOpen: true },
+          wednesday: { start: '08:00', end: '18:00', isOpen: true },
+          thursday: { start: '08:00', end: '18:00', isOpen: true },
+          friday: { start: '08:00', end: '18:00', isOpen: true },
+          saturday: { start: '09:00', end: '17:00', isOpen: true },
+          sunday: { start: '10:00', end: '16:00', isOpen: false }
+        }
+      },
+      {
+        name: 'Cabine esthétique',
+        number: 'R2',
+        capacity: 1,
+        equipment: ['HydraFacial'],
+        specializations: ['soins_visage'],
+        assignedKines: [],
+        schedule: {
+          monday: { start: '09:00', end: '18:00', isOpen: true },
+          tuesday: { start: '09:00', end: '18:00', isOpen: true },
+          wednesday: { start: '09:00', end: '18:00', isOpen: true },
+          thursday: { start: '09:00', end: '18:00', isOpen: true },
+          friday: { start: '09:00', end: '18:00', isOpen: true },
+          saturday: { start: '10:00', end: '17:00', isOpen: true },
+          sunday: { start: '10:00', end: '16:00', isOpen: false }
+        }
+      }
+    ];
+
+    rooms[0].assignedKines = [kine._id];
+
+    await Room.insertMany(rooms);
+
     // Create public services for site vitrine
     const publicServices = [
       {
@@ -445,7 +503,7 @@ async function seedInitialData() {
 
     await SiteContent.insertMany(siteContents);
     
-    console.log('✅ Initial data seeded successfully');
+    console.log('✅ Initial data seeded successfully (users, services, equipment, rooms)');
     console.log('👤 Admin: admin@kinecare.com / admin123');
     console.log('👨‍⚕️ Kiné: ahmed@kinecare.com / kine123');
     console.log('🙋 Patient: fatima@example.com / patient123');
