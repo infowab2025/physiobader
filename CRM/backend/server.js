@@ -581,18 +581,21 @@ async function ensureBaselineData() {
       {
         name: 'Rééducation 1 Membre',
         category: 'reeducation',
+        description: 'Séance individuelle de rééducation fonctionnelle avec exercices personnalisés.',
         price: 150,
         duration: 45
       },
       {
         name: 'HydraFacial',
         category: 'soins_visage',
+        description: 'Soin complet du visage pour exfolier, hydrater et protéger la peau.',
         price: 500,
         duration: 60
       },
       {
         name: 'Drainage Lymphatique',
         category: 'drainage',
+        description: 'Technique manuelle visant à stimuler la circulation lymphatique.',
         price: 300,
         duration: 50
       }
@@ -601,7 +604,7 @@ async function ensureBaselineData() {
     for (const service of services) {
       const existingService = await Service.findOne({ name: service.name });
       if (!existingService) {
-        await Service.create({ ...service, description: '', commissionRate: 0, isActive: true });
+        await Service.create({ ...service, commissionRate: 0, isActive: true });
         console.log(`✅ Created default service: ${service.name}`);
       } else {
         console.log(`ℹ️  Service already present: ${service.name}`);
