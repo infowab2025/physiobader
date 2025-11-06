@@ -127,12 +127,21 @@ const sendWhatsAppMessage = async ({ to, body }) => {
   }
 
   try {
+    console.log('[Twilio] Sending message', { from, to: toNumber, body });
     const message = await client.messages.create({ from, to: toNumber, body });
-    console.log('[Twilio] Message created', { sid: message.sid, status: message.status, to: toNumber, body });
+    console.log('[Twilio] Message created', { sid: message.sid, status: message.status, from, to: toNumber, body });
     return message;
   } catch (error) {
     const details = error?.message || error;
-    console.error('[Twilio] Failed to send WhatsApp message', { to: toNumber, body, error: details });
+    console.error('[Twilio] Failed to send WhatsApp message', {
+      from,
+      to: toNumber,
+      body,
+      error: details,
+      code: error?.code,
+      status: error?.status,
+      moreInfo: error?.moreInfo
+    });
     throw error;
   }
 };

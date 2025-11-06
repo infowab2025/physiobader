@@ -26,6 +26,9 @@ TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
 # Scheduler
 REMINDER_WORKER_INTERVAL_MS=60000
 DEFAULT_COUNTRY_CODE=+212
+# Basculement optionnel
+USE_IN_MEMORY_DB=false
+SEED_DATABASE=false
 # (optionnel) personnaliser les relances automatiques
 # NOTIFICATION_RETRY_BACKOFF_MINUTES=5,15,30
 # NOTIFICATION_MAX_RETRIES=3
@@ -105,3 +108,4 @@ Le worker de rappel démarre automatiquement avec le serveur backend.
 - En production, remplacer le numéro sandbox par un numéro WhatsApp Business validé.
 - Chaque changement d’heure/date sur un rendez-vous re-planifie automatiquement la notification de rappel.
 - En cas d’indisponibilité Twilio, les notifications passent en `failed` et apparaissent dans la vue admin pour reprise manuelle.
+- Le seeding automatique est désactivé par défaut (`SEED_DATABASE=false`). Activez-le seulement pour une base vierge ou pour des tests locaux.

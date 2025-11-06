@@ -212,12 +212,15 @@ const attemptNotificationSend = async ({ notification, appointment }) => {
   const now = new Date();
 
   let messageResponse = null;
+  const senderPhone = process.env.TWILIO_WHATSAPP_FROM || 'twilio_sender_undefined';
   try {
     console.log(`[WhatsApp] Sending ${notification.type} notification`, {
       notificationId: notification._id.toString(),
       appointment: notification.appointment?.toString?.(),
       phone: notification.phoneNumber,
+      from: senderPhone,
       retries: notification.retries,
+      maxRetries: notification.maxRetries,
       message: notification.message
     });
 
@@ -246,6 +249,7 @@ const attemptNotificationSend = async ({ notification, appointment }) => {
     console.log(`[WhatsApp] Notification sent successfully`, {
       notificationId: notification._id.toString(),
       appointment: notification.appointment?.toString?.(),
+      from: senderPhone,
       sid: messageResponse.sid,
       status: messageResponse.status,
       to: notification.phoneNumber
@@ -259,7 +263,11 @@ const attemptNotificationSend = async ({ notification, appointment }) => {
       notificationId: notification._id.toString(),
       appointment: notification.appointment?.toString?.(),
       phone: notification.phoneNumber,
-      error: errorMessage
+      from: senderPhone,
+      error: errorMessage,
+      code: error?.code,
+      status: error?.status,
+      moreInfo: error?.moreInfo
     });
     return handleSendFailure({
       notification,

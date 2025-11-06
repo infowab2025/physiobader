@@ -22,6 +22,9 @@ const documentRoutes = require('./routes/documents');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
+const USE_IN_MEMORY_DB = process.env.USE_IN_MEMORY_DB === 'true';
+const SHOULD_SEED_DATABASE = process.env.SEED_DATABASE === 'true';
+
 const app = express();
 
 // Security middleware
@@ -96,24 +99,27 @@ app.use((req, res, next) => {
 async function connectDatabase() {
   try {
     console.log('🔄 Connecting to database...');
-    
-    // Try to connect to provided MongoDB URI first
-    if (process.env.MONGODB_URI && process.env.MONGODB_URI !== 'mongodb://localhost:27017/kinecare1') {
-      try {
-        await mongoose.connect(process.env.MONGODB_URI, {
-          useNewUrlParser: true,
-          useUnifiedTopology: true,
-          serverSelectionTimeoutMS: 5000
-        });
-        console.log('✅ MongoDB connected successfully (external)');
-        return;
-      } catch (externalError) {
-        console.log('⚠️  External MongoDB connection failed, trying in-memory...');
+
+    if (!USE_IN_MEMORY_DB) {
+      if (!process.env.MONGODB_URI) {
+        throw new Error('MONGODB_URI must be defined to connect to MongoDB');
       }
+
+      await mongoose.connect(process.env.MONGODB_URI, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+        serverSelectionTimeoutMS: 5000
+      });
+
+      console.log('✅ MongoDB connected successfully');
+
+      if (SHOULD_SEED_DATABASE) {
+        await seedInitialData();
+      }
+      return;
     }
-    
-    // Fallback to in-memory MongoDB for development
-    console.log('🚀 Starting in-memory MongoDB server...');
+
+    console.log('⚠️  USE_IN_MEMORY_DB=true -> starting in-memory MongoDB server');
     const mongod = await MongoMemoryServer.create({
       instance: {
         port: 27017,
@@ -121,18 +127,18 @@ async function connectDatabase() {
       }
     });
     const uri = mongod.getUri();
-    
+
     await mongoose.connect(uri, {
       useNewUrlParser: true,
       useUnifiedTopology: true
     });
-    
+
     console.log('✅ MongoDB connected successfully (in-memory)');
     console.log('⚠️  Using in-memory database - data will not persist between restarts');
-    
-    // Auto-seed data for development
-    await seedInitialData();
-    
+
+    if (SHOULD_SEED_DATABASE) {
+      await seedInitialData();
+    }
   } catch (err) {
     console.error('❌ MongoDB connection error:', err.message);
     process.exit(1);
@@ -141,6 +147,11 @@ async function connectDatabase() {
 
 // Seed initial data
 async function seedInitialData() {
+  if (!SHOULD_SEED_DATABASE) {
+    console.log('ℹ️  Database seeding disabled (SEED_DATABASE != true)');
+    return;
+  }
+
   try {
     const User = require('./models/User');
     const Service = require('./models/Service');

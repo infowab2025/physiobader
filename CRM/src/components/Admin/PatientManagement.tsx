@@ -368,7 +368,7 @@ export const PatientManagement: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
                   <input
                     type="tel"
-                    defaultValue={formatPhoneForDisplay(editingPatient?.phone)}
+                    defaultValue={editingPatient ? formatPhoneForDisplay(editingPatient.phone) : '+212 '}
                     name="phone"
                     placeholder="+212 6 61 84 88 71"
                     onFocus={(e) => {
