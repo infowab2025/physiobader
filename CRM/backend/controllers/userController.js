@@ -103,6 +103,10 @@ const updateUser = async (req, res) => {
       updateFields.assignedKine = assignedKine; 
     }
 
+    if (req.body.birthDate !== undefined) {
+      updateFields.birthDate = req.body.birthDate ? new Date(req.body.birthDate) : null;
+    }
+
     if (preferredServices !== undefined) {
       const servicesArray = (Array.isArray(preferredServices)
         ? preferredServices

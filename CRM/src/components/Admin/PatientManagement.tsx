@@ -197,6 +197,11 @@ export const PatientManagement: React.FC = () => {
       const data = Object.fromEntries(formData.entries()) as Record<string, string>;
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
       const phone = normalizePhoneForApi(data.phone as string | undefined);
+      const birthDate = data.birthDate && data.birthDate.trim() !== '' ? data.birthDate : undefined;
+      const nombreDeSeance = data.nombreDeSeance ? Number(data.nombreDeSeance) : 0;
+      delete data.nombreDeSeance;
+      delete data.assignedKine;
+      delete data.birthDate;
       if (phone) {
         data.phone = phone;
       } else {
@@ -209,6 +214,8 @@ export const PatientManagement: React.FC = () => {
           password: 'password123',
           pathologies: editingPatientPathologies,
           assignedKine,
+          nombreDeSeance,
+          ...(birthDate ? { birthDate } : {}),
           preferredServices: selectedServiceIds
         });
         toast.success('Patient créé avec succès');
@@ -229,6 +236,11 @@ export const PatientManagement: React.FC = () => {
       const data = Object.fromEntries(formData.entries()) as Record<string, string>;
       const assignedKine = data.assignedKine === '' ? null : data.assignedKine;
       const phone = normalizePhoneForApi(data.phone as string | undefined);
+      const birthDate = data.birthDate && data.birthDate.trim() !== '' ? data.birthDate : undefined;
+      const nombreDeSeance = data.nombreDeSeance ? Number(data.nombreDeSeance) : undefined;
+      delete data.nombreDeSeance;
+      delete data.assignedKine;
+      delete data.birthDate;
       if (phone) {
         data.phone = phone;
       } else {
@@ -239,6 +251,8 @@ export const PatientManagement: React.FC = () => {
           ...data,
           pathologies: editingPatientPathologies,
           assignedKine,
+          ...(nombreDeSeance !== undefined ? { nombreDeSeance } : {}),
+          ...(birthDate ? { birthDate } : { birthDate: null }),
           preferredServices: selectedServiceIds
         });
         toast.success('Patient mis à jour avec succès');

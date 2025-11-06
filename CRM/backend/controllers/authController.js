@@ -48,8 +48,12 @@ const register = async (req, res) => {
       userData.specialization = specialization;
       userData.commissionRate = commissionRate || 10;
     } else if (role === 'patient') {
-      userData.nombreDeSeance = 0;
-      userData.pathologies = [];
+      userData.nombreDeSeance = Number(req.body.nombreDeSeance ?? 0);
+      userData.pathologies = Array.isArray(req.body.pathologies) ? req.body.pathologies : [];
+      userData.assignedKine = req.body.assignedKine || null;
+      if (req.body.birthDate === null || req.body.birthDate === '') {
+        userData.birthDate = undefined;
+      }
       if (preferredServices !== undefined) {
         const servicesArray = (Array.isArray(preferredServices)
           ? preferredServices
