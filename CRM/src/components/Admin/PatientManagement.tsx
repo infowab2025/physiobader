@@ -99,10 +99,17 @@ export const PatientManagement: React.FC = () => {
   const fetchKines = async () => {
     try {
       const response = await apiClient.get('users/role/kines');
-      console.log('Fetched Kines:', response.data);
-      setKines(response.data);
+      const candidates = Array.isArray(response.data)
+        ? response.data
+        : Array.isArray(response.data?.kines)
+          ? response.data.kines
+          : Array.isArray(response.data?.users)
+            ? response.data.users
+            : [];
+      setKines(candidates);
     } catch (error) {
       toast.error('Erreur lors du chargement des kinés');
+      setKines([]);
     }
   };
 
