@@ -18,6 +18,34 @@ import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../../utils/phone';
 
+const formatPhoneForDisplay = (raw?: string | null) => {
+  if (!raw) return '';
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (!digits) return '';
+
+  let national = digits;
+  if (national.startsWith('212')) {
+    national = national.slice(3);
+  } else if (national.startsWith('00')) {
+    national = national.slice(2);
+    if (national.startsWith('212')) {
+      national = national.slice(3);
+    }
+  } else if (national.startsWith('0')) {
+    national = national.slice(1);
+  }
+
+  const parts: string[] = [];
+  if (national.length > 0) {
+    parts.push(national.slice(0, 1));
+    for (let i = 1; i < national.length; i += 2) {
+      parts.push(national.slice(i, i + 2));
+    }
+  }
+
+  return parts.length > 0 ? `+212 ${parts.join(' ')}` : '+212 ';
+};
+
 interface Patient {
   _id: string;
   patientNumber?: number;
@@ -338,7 +366,21 @@ export const PatientManagement: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
-                  <input type="tel" defaultValue={editingPatient?.phone} name="phone" className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                  <input
+                    type="tel"
+                    defaultValue={formatPhoneForDisplay(editingPatient?.phone)}
+                    name="phone"
+                    placeholder="+212 6 61 84 88 71"
+                    onFocus={(e) => {
+                      if (!e.target.value) {
+                        e.target.value = '+212 ';
+                      }
+                    }}
+                    onBlur={(e) => {
+                      e.target.value = formatPhoneForDisplay(e.target.value);
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance</label>

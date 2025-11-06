@@ -191,7 +191,7 @@ async function seedInitialData() {
       email: 'fatima@example.com',
       password: 'patient123',
       role: 'patient',
-      phone: '+212 6 03 91 14 16',
+      phone: '+212 6 03 9114 16',
       address: 'Casablanca, Maroc',
       birthDate: new Date('1985-03-15'),
       patientNumber: 1,
@@ -204,6 +204,28 @@ async function seedInitialData() {
       ]
     });
     await patient.save();
+
+
+    // Create patient user
+    const patient2 = new User({
+      firstName: 'Yassir',
+      lastName: 'Bakhalek',
+      email: 'bakhalek@example.com',
+      password: 'patient123',
+      role: 'patient',
+      phone: '+212 6 61 84 88 71',
+      address: 'tanger, Maroc',
+      birthDate: new Date('1982-04-27'),
+      patientNumber: 1,
+      isActive: true,
+      assignedKine: kine._id, // Assign the created kine to the patient
+      nombreDeSeance: 10,
+      pathologies: [
+        { name: 'Lombalgie', description: 'Douleur chronique au bas du dos' },
+        { name: 'Sciatique', description: 'Douleur irradiante le long du nerf sciatique' }
+      ]
+    });
+    await patient2.save();
     
     // Create some services
     const services = [
