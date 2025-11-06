@@ -24,7 +24,7 @@ const register = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { firstName, lastName, email, password, role, phone, specialization, commissionRate } = req.body;
+    const { firstName, lastName, email, password, role, phone, specialization, commissionRate, preferredServices } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -48,8 +48,17 @@ const register = async (req, res) => {
       userData.specialization = specialization;
       userData.commissionRate = commissionRate || 10;
     } else if (role === 'patient') {
-      userData.nombreDeSeance = 0; // Default value for new patients
-      userData.pathologies = []; // Initialize pathologies as an empty array
+      userData.nombreDeSeance = 0;
+      userData.pathologies = [];
+      if (preferredServices !== undefined) {
+        const servicesArray = (Array.isArray(preferredServices)
+          ? preferredServices
+          : typeof preferredServices === 'string'
+            ? [preferredServices]
+            : [])
+          .filter((id) => typeof id === 'string' && id.trim() !== '');
+        userData.preferredServices = servicesArray;
+      }
     }
 
     const user = new User(userData);

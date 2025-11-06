@@ -87,6 +87,13 @@ const userSchema = new mongoose.Schema({
       description: { type: String, required: true }
     }
   ],
+  preferredServices: {
+    type: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Service'
+    }],
+    default: []
+  },
   assignedKine: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

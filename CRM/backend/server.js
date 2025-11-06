@@ -222,9 +222,6 @@ async function seedInitialData() {
         { name: 'Sciatique', description: 'Douleur irradiante le long du nerf sciatique' }
       ]
     });
-    await patient.save();
-
-
     // Create patient user
     const patient2 = new User({
       firstName: 'Yassir',
@@ -244,7 +241,6 @@ async function seedInitialData() {
         { name: 'Sciatique', description: 'Douleur irradiante le long du nerf sciatique' }
       ]
     });
-    await patient2.save();
     
     // Create some services
     const services = [
@@ -277,7 +273,13 @@ async function seedInitialData() {
       }
     ];
     
-    await Service.insertMany(services);
+    const createdServices = await Service.insertMany(services);
+
+    patient.preferredServices = createdServices[0]?._id ? [createdServices[0]._id] : [];
+    await patient.save();
+
+    patient2.preferredServices = createdServices[1]?._id ? [createdServices[1]._id] : [];
+    await patient2.save();
 
     const equipments = [
       {
@@ -564,7 +566,7 @@ async function ensureBaselineData() {
       isAvailable: true
     });
 
-    await ensureAccount({
+    const patientDemo = await ensureAccount({
       firstName: 'Yssir',
       lastName: 'bakhalek',
       email: process.env.DEFAULT_PATIENT_EMAIL || 'patient@kinecare.com',
@@ -603,14 +605,25 @@ async function ensureBaselineData() {
       }
     ];
 
+    const serviceIdsByName = {};
     for (const service of services) {
       const existingService = await Service.findOne({ name: service.name });
       if (!existingService) {
-        await Service.create({ ...service, commissionRate: 0, isActive: true });
+        const created = await Service.create({ ...service, commissionRate: 0, isActive: true });
+        serviceIdsByName[service.name] = created._id;
         console.log(`✅ Created default service: ${service.name}`);
       } else {
+        serviceIdsByName[service.name] = existingService._id;
         console.log(`ℹ️  Service already present: ${service.name}`);
       }
+    }
+
+    if (patientDemo && serviceIdsByName['Rééducation 1 Membre']) {
+      await User.updateOne(
+        { _id: patientDemo._id },
+        { $addToSet: { preferredServices: serviceIdsByName['Rééducation 1 Membre'] } }
+      );
+      console.log('ℹ️  Ensured default patient has Rééducation 1 Membre service');
     }
 
     const equipments = [

@@ -22,6 +22,7 @@ const getUsers = async (req, res) => {
     const users = await User.find(filter)
       .select('-password')
       .populate('assignedKine', 'firstName lastName')
+      .populate('preferredServices', 'name category')
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -47,7 +48,10 @@ const getUsers = async (req, res) => {
 // @access  Private
 const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password').populate('assignedKine', 'firstName lastName');
+    const user = await User.findById(req.params.id)
+      .select('-password')
+      .populate('assignedKine', 'firstName lastName')
+      .populate('preferredServices', 'name category');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -79,7 +83,7 @@ const updateUser = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const { nombreDeSeance, pathologies, assignedKine, phone, ...otherFields } = req.body;
+    const { nombreDeSeance, pathologies, assignedKine, phone, preferredServices, ...otherFields } = req.body;
     const updateFields = { ...otherFields };
 
     if (phone !== undefined) {
@@ -97,6 +101,16 @@ const updateUser = async (req, res) => {
 
     if (assignedKine !== undefined) {
       updateFields.assignedKine = assignedKine; 
+    }
+
+    if (preferredServices !== undefined) {
+      const servicesArray = (Array.isArray(preferredServices)
+        ? preferredServices
+        : typeof preferredServices === 'string'
+          ? [preferredServices]
+          : [])
+        .filter((id) => typeof id === 'string' && id.trim() !== '');
+      updateFields.preferredServices = servicesArray;
     }
 
     const user = await User.findByIdAndUpdate(
@@ -161,7 +175,8 @@ const getPatients = async (req, res) => {
     const patients = await User.find({
       role: 'patient',
       isActive: true
-    }); // Select relevant fields
+    })
+      .populate('preferredServices', 'name category');
 
     res.json({ success: true, data: patients });
   } catch (error) {
@@ -181,7 +196,8 @@ const getMyPatients = async (req, res) => {
       isActive: true
     })
     .select('-password')
-    .populate('assignedKine', 'firstName lastName') // Populate assignedKine for display
+    .populate('assignedKine', 'firstName lastName')
+    .populate('preferredServices', 'name category')
     .sort({ lastName: 1, firstName: 1 });
 
     res.json(patients);

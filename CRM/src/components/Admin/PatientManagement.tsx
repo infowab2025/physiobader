@@ -12,7 +12,8 @@ import {
   MapPin,
   X,
   Eye,
-  AlertTriangle
+  AlertTriangle,
+  Package
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -65,35 +66,51 @@ interface Patient {
     firstName: string;
     lastName: string;
   };
+  preferredServices?: {
+    _id: string;
+    name: string;
+    category?: string;
+  }[];
   isActive: boolean;
   nombreDeSeance?: number;
   pathologies?: { name: string; description: string; }[];
   createdAt: string;
 }
 
+interface ServiceOption {
+  _id: string;
+  name: string;
+  category: string;
+}
+
 export const PatientManagement: React.FC = () => {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [kines, setKines] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
+  const [services, setServices] = useState<ServiceOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [editingPatientPathologies, setEditingPatientPathologies] = useState<{ name: string; description: string; }[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
   useEffect(() => {
     fetchPatients();
     // These are still mock, should be replaced if a real API exists
     fetchKines();
     fetchDoctors();
+    fetchServices();
   }, []);
 
   useEffect(() => {
     if (editingPatient) {
       setEditingPatientPathologies(editingPatient.pathologies || []);
+      setSelectedServiceIds((editingPatient.preferredServices || []).map((service) => service._id));
     } else {
       setEditingPatientPathologies([]);
+      setSelectedServiceIds([]);
     }
   }, [editingPatient]);
 
@@ -146,6 +163,31 @@ export const PatientManagement: React.FC = () => {
     setDoctors([{ _id: '1', firstName: 'Dr. Jean', lastName: 'Martin' }]);
   };
 
+  const fetchServices = async () => {
+    try {
+      const response = await apiClient.get('services', { params: { active: 'true' } });
+      const list = Array.isArray(response.data)
+        ? response.data.map((service: any) => ({
+            _id: service._id,
+            name: service.name,
+            category: service.category
+          }))
+        : [];
+      setServices(list);
+    } catch (error) {
+      toast.error('Erreur lors du chargement des services');
+      setServices([]);
+    }
+  };
+
+  const handleServiceToggle = (serviceId: string) => {
+    setSelectedServiceIds((prev) =>
+      prev.includes(serviceId)
+        ? prev.filter((id) => id !== serviceId)
+        : [...prev, serviceId]
+    );
+  };
+
       const handleCreatePatient = async (e: React.FormEvent) => {
       e.preventDefault();
       const form = e.target as HTMLFormElement;
@@ -159,9 +201,18 @@ export const PatientManagement: React.FC = () => {
         delete data.phone;
       }
       try {
-        await apiClient.post('auth/register', { ...data, role: 'patient', password: 'password123', pathologies: editingPatientPathologies, assignedKine }); // Added default password, pathologies, and assignedKine
+        await apiClient.post('auth/register', {
+          ...data,
+          role: 'patient',
+          password: 'password123',
+          pathologies: editingPatientPathologies,
+          assignedKine,
+          preferredServices: selectedServiceIds
+        });
         toast.success('Patient créé avec succès');
         setShowCreateModal(false);
+        setSelectedServiceIds([]);
+        setEditingPatientPathologies([]);
         fetchPatients();
       } catch (error: any) {
         toast.error(error.response?.data?.message || 'Erreur lors de la création du patient');
@@ -182,9 +233,15 @@ export const PatientManagement: React.FC = () => {
         data.phone = '';
       }
       try {
-        await apiClient.put(`users/${editingPatient._id}`, { ...data, pathologies: editingPatientPathologies, assignedKine });
+        await apiClient.put(`users/${editingPatient._id}`, {
+          ...data,
+          pathologies: editingPatientPathologies,
+          assignedKine,
+          preferredServices: selectedServiceIds
+        });
         toast.success('Patient mis à jour avec succès');
         setEditingPatient(null);
+        setSelectedServiceIds([]);
         fetchPatients();
       } catch (error: any) {
         toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
@@ -216,6 +273,8 @@ export const PatientManagement: React.FC = () => {
           <button
             onClick={() => {
               setEditingPatient(null);
+              setEditingPatientPathologies([]);
+              setSelectedServiceIds([]);
               setShowCreateModal(true);
             }}
             className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
@@ -244,9 +303,7 @@ export const PatientManagement: React.FC = () => {
           ) : filteredPatients.length === 0 ? (
             <div className="col-span-full text-center py-8 text-gray-500">Aucun patient trouvé</div>
           ) : (
-            filteredPatients.map((patient) => {
-              console.log('Patient in list:', patient);
-              return (
+            filteredPatients.map((patient) => (
               <div key={patient._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center space-x-3">
@@ -324,6 +381,19 @@ export const PatientManagement: React.FC = () => {
                       Kinésithérapeute: {patient.assignedKine.firstName} {patient.assignedKine.lastName}
                     </div>
                   )}
+                  {patient.preferredServices && patient.preferredServices.length > 0 && (
+                    <div className="flex items-start text-sm text-secondary-600">
+                      <Package className="w-4 h-4 mr-2 mt-1" />
+                      <div>
+                        <span className="font-medium">Services:</span>
+                        <ul className="list-disc list-inside ml-4">
+                          {patient.preferredServices.map((service) => (
+                            <li key={service._id}>{service.name}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="border-t pt-4">
                   <div className="mt-3 flex items-center justify-end">
@@ -333,7 +403,7 @@ export const PatientManagement: React.FC = () => {
                   </div>
                 </div>
               </div>
-            );})
+            ))
           )}
         </div>
       </div>
@@ -407,6 +477,26 @@ export const PatientManagement: React.FC = () => {
                 </select>
               </div>
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Services associés</label>
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
+                  {services.length === 0 ? (
+                    <p className="text-sm text-gray-500">Aucun service disponible</p>
+                  ) : (
+                    services.map((service) => (
+                      <label key={service._id} className="flex items-center space-x-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={selectedServiceIds.includes(service._id)}
+                          onChange={() => handleServiceToggle(service._id)}
+                        />
+                        <span>{service.name}</span>
+                        <span className="text-xs text-gray-400">({service.category})</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              </div>
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de Séances</label>
                 <input type="number" defaultValue={editingPatient?.nombreDeSeance} name="nombreDeSeance" className="w-full px-3 py-2 border border-gray-300 rounded-lg" min="0" />
               </div>
@@ -447,7 +537,18 @@ export const PatientManagement: React.FC = () => {
               </div>
               <div className="flex space-x-3 pt-4">
                 <button type="submit" className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600">{editingPatient ? 'Enregistrer' : 'Créer'}</button>
-                <button type="button" onClick={() => { setShowCreateModal(false); setEditingPatient(null); }} className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400">Annuler</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    setEditingPatient(null);
+                    setSelectedServiceIds([]);
+                    setEditingPatientPathologies([]);
+                  }}
+                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400"
+                >
+                  Annuler
+                </button>
               </div>
             </form>
           </div>
@@ -498,6 +599,18 @@ export const PatientManagement: React.FC = () => {
                   <div className="p-3 bg-gray-50 rounded-lg">
                     <label className="block text-xs text-gray-500">Kinésithérapeute assigné</label>
                     <p className="font-medium text-secondary-800">{viewingPatient.assignedKine.firstName} {viewingPatient.assignedKine.lastName}</p>
+                  </div>
+                )}
+                {viewingPatient.preferredServices && viewingPatient.preferredServices.length > 0 && (
+                  <div className="p-3 bg-gray-50 rounded-lg md:col-span-2">
+                    <label className="block text-xs text-gray-500">Services associés</label>
+                    <ul className="list-disc list-inside mt-1">
+                      {viewingPatient.preferredServices.map((service) => (
+                        <li key={service._id} className="text-sm font-medium text-secondary-800">
+                          {service.name}{service.category ? ` (${service.category})` : ''}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
                 {viewingPatient.pathologies && viewingPatient.pathologies.length > 0 && (

@@ -320,6 +320,15 @@ const seedData = async () => {
       }
     ]);
 
+    const rehabService = services.find(service => service.name === 'Rééducation 1 Membre');
+    const hydraService = services.find(service => service.name === 'HydraFacial');
+    if (patients[0] && rehabService) {
+      await User.updateOne({ _id: patients[0]._id }, { $set: { preferredServices: [rehabService._id] } });
+    }
+    if (patients[1] && hydraService) {
+      await User.updateOne({ _id: patients[1]._id }, { $set: { preferredServices: [hydraService._id] } });
+    }
+
     console.log('✅ Seed data created successfully!');
     console.log(`👤 Admin: admin@kinecare.com / admin123`);
     console.log(`👨‍⚕️ Kiné Ahmed: ahmed@kinecare.com / kine123`);
