@@ -213,6 +213,14 @@ const attemptNotificationSend = async ({ notification, appointment }) => {
 
   let messageResponse = null;
   try {
+    console.log(`[WhatsApp] Sending ${notification.type} notification`, {
+      notificationId: notification._id.toString(),
+      appointment: notification.appointment?.toString?.(),
+      phone: notification.phoneNumber,
+      retries: notification.retries,
+      message: notification.message
+    });
+
     messageResponse = await sendWhatsAppMessage({
       to: notification.phoneNumber,
       body: notification.message
@@ -235,10 +243,24 @@ const attemptNotificationSend = async ({ notification, appointment }) => {
       retries: notification.retries || 0
     });
 
+    console.log(`[WhatsApp] Notification sent successfully`, {
+      notificationId: notification._id.toString(),
+      appointment: notification.appointment?.toString?.(),
+      sid: messageResponse.sid,
+      status: messageResponse.status,
+      to: notification.phoneNumber
+    });
+
     await refreshAppointmentSummary(notification.appointment);
     return updated;
   } catch (error) {
     const errorMessage = error?.message || 'Erreur inconnue lors de l\'envoi WhatsApp';
+    console.error(`[WhatsApp] Notification send failed`, {
+      notificationId: notification._id.toString(),
+      appointment: notification.appointment?.toString?.(),
+      phone: notification.phoneNumber,
+      error: errorMessage
+    });
     return handleSendFailure({
       notification,
       errorMessage,
