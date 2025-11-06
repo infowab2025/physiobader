@@ -523,6 +523,8 @@ async function ensureBaselineData() {
   try {
     const User = require('./models/User');
     const Service = require('./models/Service');
+    const Equipment = require('./models/Equipment');
+    const Room = require('./models/Room');
     const SiteSettings = require('./models/SiteSettings');
     const SiteContent = require('./models/SiteContent');
 
