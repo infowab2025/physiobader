@@ -29,6 +29,7 @@ DEFAULT_COUNTRY_CODE=+212
 # Basculement optionnel
 USE_IN_MEMORY_DB=false
 SEED_DATABASE=false
+ENSURE_BASELINE_DATA=true
 # (optionnel) personnaliser les relances automatiques
 # NOTIFICATION_RETRY_BACKOFF_MINUTES=5,15,30
 # NOTIFICATION_MAX_RETRIES=3
@@ -114,3 +115,4 @@ Le worker de rappel démarre automatiquement avec le serveur backend.
 - Chaque changement d’heure/date sur un rendez-vous re-planifie automatiquement la notification de rappel.
 - En cas d’indisponibilité Twilio, les notifications passent en `failed` et apparaissent dans la vue admin pour reprise manuelle.
 - Le seeding automatique est désactivé par défaut (`SEED_DATABASE=false`). Activez-le seulement pour une base vierge ou pour des tests locaux.
+- Un contrôle automatique (`ENSURE_BASELINE_DATA=true`) s’assure qu’un admin/kine/patient ainsi qu’un jeu minimal de services et contenu vitrine existent toujours.

@@ -24,6 +24,7 @@ const { verifyTwilioCredentials } = require('./services/whatsappService');
 
 const USE_IN_MEMORY_DB = process.env.USE_IN_MEMORY_DB === 'true';
 const SHOULD_SEED_DATABASE = process.env.SEED_DATABASE === 'true';
+const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA !== 'false';
 if (!SHOULD_SEED_DATABASE) {
   console.log('ℹ️  Database seeding disabled (SEED_DATABASE=false). Set to true temporarily if you need demo data.');
 }
@@ -119,6 +120,7 @@ async function connectDatabase() {
       if (SHOULD_SEED_DATABASE) {
         await seedInitialData();
       }
+      await ensureBaselineData();
       return;
     }
 
@@ -142,6 +144,7 @@ async function connectDatabase() {
     if (SHOULD_SEED_DATABASE) {
       await seedInitialData();
     }
+    await ensureBaselineData();
   } catch (err) {
     console.error('❌ MongoDB connection error:', err.message);
     process.exit(1);
@@ -448,6 +451,149 @@ async function seedInitialData() {
     
   } catch (error) {
     console.error('❌ Seeding error:', error.message);
+  }
+}
+
+async function ensureBaselineData() {
+  if (!ENSURE_BASELINE_DATA) {
+    console.log('ℹ️  Baseline data check disabled (ENSURE_BASELINE_DATA=false)');
+    return;
+  }
+
+  try {
+    const User = require('./models/User');
+    const Service = require('./models/Service');
+    const SiteSettings = require('./models/SiteSettings');
+    const SiteContent = require('./models/SiteContent');
+
+    console.log('🔎 Verifying baseline demo data...');
+
+    const ensureAccount = async (profile) => {
+      const existing = await User.findOne({ email: profile.email });
+      if (existing) {
+        console.log(`ℹ️  Account already present: ${profile.email}`);
+        return existing;
+      }
+
+      const user = new User(profile);
+      await user.save();
+      console.log(`✅ Created default ${profile.role} account: ${profile.email}`);
+      return user;
+    };
+
+    const admin = await ensureAccount({
+      firstName: 'Admin',
+      lastName: 'KinéCare',
+      email: process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com',
+      password: process.env.DEFAULT_ADMIN_PASSWORD || 'admin123',
+      role: 'admin',
+      phone: '+212661848871'
+    });
+
+    const kine = await ensureAccount({
+      firstName: 'Ahmed',
+      lastName: 'Benali',
+      email: process.env.DEFAULT_KINE_EMAIL || 'kine@kinecare.com',
+      password: process.env.DEFAULT_KINE_PASSWORD || 'kine123',
+      role: 'kine',
+      phone: '+212611223344',
+      specialization: 'Rééducation et Drainage',
+      commissionRate: 20,
+      isAvailable: true
+    });
+
+    await ensureAccount({
+      firstName: 'Fatima',
+      lastName: 'Zahra',
+      email: process.env.DEFAULT_PATIENT_EMAIL || 'patient@kinecare.com',
+      password: process.env.DEFAULT_PATIENT_PASSWORD || 'patient123',
+      role: 'patient',
+      phone: '+212699887766',
+      address: 'Casablanca, Maroc',
+      assignedKine: kine._id,
+      nombreDeSeance: 10,
+      pathologies: [
+        { name: 'Lombalgie', description: 'Douleur chronique au bas du dos' }
+      ]
+    });
+
+    const services = [
+      {
+        name: 'Rééducation 1 Membre',
+        category: 'reeducation',
+        price: 150,
+        duration: 45
+      },
+      {
+        name: 'HydraFacial',
+        category: 'soins_visage',
+        price: 500,
+        duration: 60
+      }
+    ];
+
+    for (const service of services) {
+      const existingService = await Service.findOne({ name: service.name });
+      if (!existingService) {
+        await Service.create({ ...service, description: '', commissionRate: 0, isActive: true });
+        console.log(`✅ Created default service: ${service.name}`);
+      } else {
+        console.log(`ℹ️  Service already present: ${service.name}`);
+      }
+    }
+
+    const siteSettings = await SiteSettings.findOne();
+    if (!siteSettings) {
+      await SiteSettings.create({
+        siteName: 'KinéCare',
+        tagline: 'Centre de Kinésithérapie et Bien-être',
+        colors: { primary: '#0A3A9C', secondary: '#303030', accent: '#C2784B' },
+        contact: {
+          address: {
+            street: '123 Avenue de la Santé',
+            city: 'Paris',
+            postalCode: '75000',
+            country: 'France'
+          },
+          phone: '01 23 45 67 89',
+          email: 'contact@kinecare.fr',
+          hours: {
+            monday: { start: '08:00', end: '19:00', isOpen: true },
+            tuesday: { start: '08:00', end: '19:00', isOpen: true },
+            wednesday: { start: '08:00', end: '19:00', isOpen: true },
+            thursday: { start: '08:00', end: '19:00', isOpen: true },
+            friday: { start: '08:00', end: '19:00', isOpen: true },
+            saturday: { start: '09:00', end: '17:00', isOpen: true },
+            sunday: { start: '10:00', end: '16:00', isOpen: false }
+          }
+        }
+      });
+      console.log('✅ Created default site settings');
+    } else {
+      console.log('ℹ️  Site settings already present');
+    }
+
+    const hasHeroContent = await SiteContent.exists({ section: 'hero' });
+    if (!hasHeroContent) {
+      await SiteContent.create({
+        section: 'hero',
+        title: 'KinéCare - Centre de Kinésithérapie',
+        subtitle: 'Votre bien-être est notre priorité',
+        description: 'Découvrez nos soins personnalisés dans un environnement moderne et bienveillant. Notre équipe d\'experts vous accompagne vers une meilleure santé.',
+        isActive: true,
+        order: 1
+      });
+      console.log('✅ Created default hero content');
+    } else {
+      console.log('ℹ️  Site content already present');
+    }
+
+    const totalUsers = await User.countDocuments();
+    const totalServices = await Service.countDocuments();
+    console.log(`📊 Baseline check complete => users: ${totalUsers}, services: ${totalServices}`);
+    console.log(`👤 Admin login: ${(process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com')} / ${(process.env.DEFAULT_ADMIN_PASSWORD || 'admin123')}`);
+  } catch (error) {
+    console.error('❌ Baseline data verification failed:', error.message || error);
   }
 }
 
