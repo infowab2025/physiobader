@@ -19,6 +19,8 @@ const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
 const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
+const { startReminderScheduler } = require('./services/reminderScheduler');
+const { verifyTwilioCredentials } = require('./services/whatsappService');
 
 const app = express();
 
@@ -415,6 +417,15 @@ async function seedInitialData() {
 
 // Initialize database connection
 connectDatabase();
+
+mongoose.connection.on('connected', () => {
+  try {
+    startReminderScheduler();
+    verifyTwilioCredentials().catch(() => {});
+  } catch (error) {
+    console.error('Failed to start reminder scheduler:', error.message || error);
+  }
+});
 
 // Routes
 app.use('/api/auth', authRoutes);

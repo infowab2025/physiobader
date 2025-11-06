@@ -1,4 +1,4 @@
-const DEFAULT_COUNTRY_CODE = process.env.WHATSAPP_DEFAULT_COUNTRY_CODE || '+212';
+const DEFAULT_COUNTRY_CODE = process.env.DEFAULT_COUNTRY_CODE || process.env.WHATSAPP_DEFAULT_COUNTRY_CODE || '+212';
 
 const normaliseCountryCode = (code) => {
   if (!code) return '';

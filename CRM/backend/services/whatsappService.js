@@ -1,75 +1,160 @@
-const axios = require('axios');
+const twilio = require('twilio');
 const { normalizePhoneNumber } = require('../utils/phone');
 
-const WHATSAPP_API_VERSION = process.env.WHATSAPP_API_VERSION || 'v17.0';
-const BASE_URL = 'https://graph.facebook.com';
+let cachedClient = null;
+let credentialsVerified = false;
 
-const buildTemplateBodyParameters = (appointment) => {
-  const formatter = new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'long'
-  });
+const REQUIRED_ENV_VARS = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_FROM'];
 
-  const appointmentDate = appointment?.date ? formatter.format(new Date(appointment.date)) : '';
+const getTwilioClient = () => {
+  if (cachedClient) {
+    return cachedClient;
+  }
 
-  return [
-    `${appointment?.patient?.firstName || ''} ${appointment?.patient?.lastName || ''}`.trim(),
-    appointment?.service?.name || '',
-    appointmentDate,
-    appointment?.time || '',
-    `${appointment?.finalAmount ?? appointment?.amount ?? ''}`,
-    `${appointment?.kine?.firstName || ''} ${appointment?.kine?.lastName || ''}`.trim()
-  ].map(text => ({ type: 'text', text }));
+  const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    console.warn(`Twilio configuration missing (${missing.join(', ')}); skipping WhatsApp notification`);
+    return null;
+  }
+
+  cachedClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+  return cachedClient;
 };
 
-const sendAppointmentWhatsApp = async ({ to, appointment }) => {
-  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID || !process.env.WHATSAPP_TEMPLATE) {
-    console.warn('WhatsApp configuration missing; skipping notification');
-    return;
+const verifyTwilioCredentials = async () => {
+  if (credentialsVerified) {
+    return true;
+  }
+
+  const client = getTwilioClient();
+  if (!client) {
+    return false;
+  }
+
+  try {
+    await client.api.accounts(process.env.TWILIO_ACCOUNT_SID).fetch();
+    credentialsVerified = true;
+    console.log('✅ Twilio credentials verified successfully');
+    return true;
+  } catch (error) {
+    console.error('⚠️  Unable to verify Twilio credentials:', error?.message || error);
+    return false;
+  }
+};
+
+const withWhatsAppPrefix = (phoneNumber) => {
+  if (!phoneNumber) return null;
+  return phoneNumber.startsWith('whatsapp:') ? phoneNumber : `whatsapp:${phoneNumber}`;
+};
+
+const getAppointmentDateTime = (appointment) => {
+  if (!appointment?.date || !appointment?.time) {
+    return null;
+  }
+
+  const { time } = appointment;
+  const [hours, minutes] = time.split(':').map((value) => Number.parseInt(value, 10));
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
+    return null;
+  }
+
+  const appointmentDate = new Date(appointment.date);
+  if (Number.isNaN(appointmentDate.getTime())) {
+    return null;
+  }
+
+  appointmentDate.setHours(hours, minutes, 0, 0);
+  return appointmentDate;
+};
+
+const formatDateTimeForMessage = (appointment) => {
+  const appointmentDate = getAppointmentDateTime(appointment);
+  if (!appointmentDate) {
+    return { date: '', time: '' };
+  }
+
+  const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' });
+  const timeFormatter = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' });
+
+  return {
+    date: dateFormatter.format(appointmentDate),
+    time: timeFormatter.format(appointmentDate)
+  };
+};
+
+const buildMessageBody = (appointment, type = 'confirmation') => {
+  const patientName = `${appointment?.patient?.firstName || ''} ${appointment?.patient?.lastName || ''}`.trim() || 'patient';
+  const serviceName = appointment?.service?.name || 'votre séance';
+  const { date, time } = formatDateTimeForMessage(appointment);
+
+  if (type === 'reminder') {
+    return [
+      `Rappel : votre rendez-vous pour ${serviceName} commence à ${time || 'l\'heure prévue'}.`,
+      date ? `Date : ${date}.` : null,
+      'À tout de suite !'
+    ].filter(Boolean).join(' ');
+  }
+
+  if (type === 'claim') {
+    return 'Nous avons constaté que votre notification WhatsApp n’a pas été livrée. Merci de vérifier votre numéro ou de contacter l’accueil.';
+  }
+
+  return [
+    `Bonjour ${patientName},`,
+    `Votre rendez-vous pour ${serviceName} est confirmé le ${date || 'date à préciser'} à ${time || 'heure à préciser'}.`,
+    'Merci de votre confiance.'
+    ].filter(Boolean).join(' ');
+};
+
+const sendWhatsAppMessage = async ({ to, body }) => {
+  const client = getTwilioClient();
+  if (!client) {
+    return null;
   }
 
   const recipient = normalizePhoneNumber(to);
   if (!recipient) {
     console.warn('Invalid patient phone number; skipping WhatsApp notification');
-    return;
+    return null;
   }
 
-  const url = `${BASE_URL}/${WHATSAPP_API_VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  const from = withWhatsAppPrefix(normalizePhoneNumber(process.env.TWILIO_WHATSAPP_FROM));
+  const toNumber = withWhatsAppPrefix(recipient);
 
-  const payload = {
-    messaging_product: 'whatsapp',
-    to: recipient,
-    type: 'template',
-    template: {
-      name: process.env.WHATSAPP_TEMPLATE,
-      language: {
-        code: process.env.WHATSAPP_TEMPLATE_LANG || 'fr'
-      },
-      components: [
-        {
-          type: 'body',
-          parameters: buildTemplateBodyParameters(appointment)
-        }
-      ]
-    }
-  };
+  if (!from || !toNumber) {
+    console.warn('Twilio WhatsApp sender/recipient invalid; skipping notification');
+    return null;
+  }
 
   try {
-    const response = await axios.post(url, payload, {
-      headers: {
-        Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    console.log('WhatsApp message sent', response.data);
-    return response.data;
+    const message = await client.messages.create({ from, to: toNumber, body });
+    console.log(`WhatsApp message sent via Twilio`, { sid: message.sid, status: message.status });
+    return message;
   } catch (error) {
-    const details = error.response?.data || error.message;
-    console.error('Failed to send WhatsApp message', details);
+    const details = error?.message || error;
+    console.error('Failed to send WhatsApp message via Twilio', details);
     throw error;
   }
 };
 
+const computeReminderSchedule = (appointment) => {
+  const appointmentDateTime = getAppointmentDateTime(appointment);
+  if (!appointmentDateTime) {
+    return null;
+  }
+
+  const reminderDate = new Date(appointmentDateTime.getTime() - 60 * 60 * 1000);
+  if (Number.isNaN(reminderDate.getTime())) {
+    return null;
+  }
+
+  return reminderDate;
+};
+
 module.exports = {
-  sendAppointmentWhatsApp
+  buildMessageBody,
+  sendWhatsAppMessage,
+  computeReminderSchedule,
+  getAppointmentDateTime,
+  verifyTwilioCredentials
 };

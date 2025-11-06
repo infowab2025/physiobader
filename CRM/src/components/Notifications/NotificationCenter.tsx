@@ -10,7 +10,8 @@ import {
   Info,
   CheckCircle,
   Filter,
-  DollarSign
+  DollarSign,
+  MessageSquare
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -20,7 +21,7 @@ interface Notification {
   _id: string;
   recipient: string;
   message: string;
-  type: 'appointment' | 'payment' | 'system' | 'message';
+  type: string;
   isRead: boolean;
   link?: string;
   createdAt: string;
@@ -40,7 +41,9 @@ export const NotificationCenter: React.FC = () => {
   const fetchNotifications = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get('notifications');
+      const response = await apiClient.get('notifications', {
+        params: { channel: 'app' }
+      });
       setNotifications(response.data);
     } catch (error) {
       toast.error('Erreur lors du chargement des notifications');

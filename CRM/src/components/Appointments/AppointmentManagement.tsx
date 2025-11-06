@@ -1,25 +1,50 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Calendar, 
-  Plus, 
-  Search, 
-  Filter,
+import {
+  Calendar,
+  Plus,
+  Search,
   Edit,
   Trash2,
   Clock,
   User,
-  MapPin,
   CheckCircle,
   XCircle,
   AlertCircle,
   Phone,
   Mail,
   Eye,
-  MessageCircle
+  MessageCircle,
+  Bell
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+
+interface NotificationSummaryEntry {
+  status: 'pending' | 'sent' | 'failed' | 'retried';
+  sentAt?: string;
+  scheduledAt?: string;
+  lastAttemptAt?: string;
+  messageSid?: string;
+  error?: string | null;
+  retries?: number;
+}
+
+interface NotificationLog {
+  _id: string;
+  type: string;
+  status: 'pending' | 'sent' | 'failed' | 'retried';
+  message: string;
+  phoneNumber?: string;
+  retries: number;
+  maxRetries: number;
+  error?: string;
+  sentAt?: string;
+  scheduledAt?: string;
+  lastAttemptAt?: string;
+  isResolved?: boolean;
+  createdAt: string;
+}
 
 interface Appointment {
   _id: string;
@@ -53,12 +78,8 @@ interface Appointment {
   isPaid: boolean;
   paymentMethod?: string;
   createdAt: string;
-  whatsappNotification?: {
-    status: 'pending' | 'sent' | 'failed';
-    lastSentAt?: string;
-    messageId?: string;
-    error?: string | null;
-  };
+  notificationSummary?: Record<string, NotificationSummaryEntry>;
+  notifications?: NotificationLog[];
 }
 
 interface CreateAppointmentForm {
@@ -172,7 +193,22 @@ export const AppointmentManagement: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('appointments', newAppointment);
+      if (!newAppointment.patientId || !newAppointment.kineId || !newAppointment.serviceId || !newAppointment.date || !newAppointment.time) {
+        toast.error('Veuillez remplir tous les champs obligatoires');
+        return;
+      }
+
+      const payload = {
+        patient: newAppointment.patientId,
+        kine: newAppointment.kineId,
+        service: newAppointment.serviceId,
+        date: newAppointment.date,
+        time: newAppointment.time,
+        notes: newAppointment.notes,
+        discount: newAppointment.discount ?? 0
+      };
+
+      await apiClient.post('appointments', payload);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       resetNewAppointment();
@@ -208,8 +244,15 @@ export const AppointmentManagement: React.FC = () => {
   const handleSendWhatsApp = async (appointmentId: string) => {
     try {
       setSendingWhatsAppId(appointmentId);
-      await apiClient.post(`appointments/${appointmentId}/notify`);
-      toast.success('Notification WhatsApp envoyée');
+      const response = await apiClient.post(`appointments/${appointmentId}/notify`);
+      const message: string = response.data?.message || 'Notification WhatsApp traitée';
+
+      if (response.status === 200) {
+        toast.success(message);
+      } else {
+        toast(message, { icon: 'ℹ️' });
+      }
+
       await fetchAppointments();
       if (selectedAppointment && selectedAppointment._id === appointmentId) {
         await refreshSelectedAppointment(appointmentId);
@@ -263,16 +306,21 @@ export const AppointmentManagement: React.FC = () => {
     }
   };
 
-  const formatWhatsAppStatus = (status?: 'pending' | 'sent' | 'failed') => {
-    switch (status) {
+  const getSummaryMeta = (entry?: NotificationSummaryEntry) => {
+    if (!entry) {
+      return { label: 'Aucun envoi enregistré', color: 'text-gray-600' };
+    }
+
+    switch (entry.status) {
       case 'sent':
-        return 'Dernier envoi réussi';
+        return { label: 'Dernier envoi réussi', color: 'text-green-600' };
       case 'failed':
-        return 'Dernier envoi échoué';
+        return { label: entry.error || 'Dernier envoi échoué', color: 'text-red-600' };
+      case 'retried':
+        return { label: 'Notification replanifiée', color: 'text-amber-600' };
       case 'pending':
-        return 'Aucun envoi effectué';
       default:
-        return 'Statut inconnu';
+        return { label: 'Notification en attente', color: 'text-blue-600' };
     }
   };
 
@@ -282,6 +330,12 @@ export const AppointmentManagement: React.FC = () => {
       dateStyle: 'short',
       timeStyle: 'short'
     });
+  };
+
+  const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+    confirmation: 'Confirmation',
+    reminder: 'Rappel',
+    claim: 'Réclamation'
   };
 
   const selectedService = services.find(s => s._id === newAppointment.serviceId);
@@ -472,20 +526,36 @@ export const AppointmentManagement: React.FC = () => {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button
-                          onClick={() => handleSendWhatsApp(appointment._id)}
-                          className={`text-green-600 hover:text-green-800 disabled:opacity-50 ${appointment.whatsappNotification?.status === 'failed' ? 'animate-pulse' : ''}`}
-                          title={
-                            appointment.whatsappNotification?.status === 'sent'
-                              ? 'Dernier envoi réussi'
-                              : appointment.whatsappNotification?.status === 'failed'
-                                ? 'Dernier envoi échoué'
-                                : 'Envoyer sur WhatsApp'
-                          }
-                          disabled={sendingWhatsAppId === appointment._id}
-                        >
-                          <MessageCircle className={`w-4 h-4 ${appointment.whatsappNotification?.status === 'sent' ? 'text-green-600' : ''}`} />
-                        </button>
+                        {(() => {
+                          const confirmationSummary = appointment.notificationSummary?.confirmation;
+                          const confirmationStatus = confirmationSummary?.status;
+                          const isFailed = confirmationStatus === 'failed';
+                          const isSent = confirmationStatus === 'sent';
+                          const titleLabel = isSent
+                            ? 'Dernier envoi réussi'
+                            : isFailed
+                              ? confirmationSummary?.error || 'Dernier envoi échoué'
+                              : 'Envoyer sur WhatsApp';
+
+                          return (
+                            <button
+                              onClick={() => handleSendWhatsApp(appointment._id)}
+                              className={`text-green-600 hover:text-green-800 disabled:opacity-50 ${isFailed ? 'animate-pulse' : ''}`}
+                              title={titleLabel}
+                              disabled={sendingWhatsAppId === appointment._id}
+                            >
+                              <MessageCircle className={`w-4 h-4 ${isSent ? 'text-green-600' : ''}`} />
+                            </button>
+                          );
+                        })()}
+                        {(() => {
+                          const meta = getSummaryMeta(appointment.notificationSummary?.confirmation);
+                          return (
+                            <div className={`mt-2 text-xs ${meta.color}`}>
+                              {meta.label}
+                            </div>
+                          );
+                        })()}
                         <button
                           onClick={() => setEditingAppointment(appointment)}
                           className="text-primary-600 hover:text-primary-900"
@@ -501,6 +571,29 @@ export const AppointmentManagement: React.FC = () => {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
+                      {(() => {
+                        const reminderSummary = appointment.notificationSummary?.reminder;
+                        if (!reminderSummary) {
+                          return null;
+                        }
+                        const meta = getSummaryMeta(reminderSummary);
+                        return (
+                          <div className={`mt-2 flex items-center space-x-1 text-xs ${meta.color}`}>
+                            <Bell className="w-3 h-3" />
+                            <span>{meta.label}</span>
+                            {reminderSummary.status === 'retried' && reminderSummary.scheduledAt && (
+                              <span className="text-gray-500">
+                                • {formatDateTime(reminderSummary.scheduledAt)}
+                              </span>
+                            )}
+                            {reminderSummary.status === 'sent' && reminderSummary.sentAt && (
+                              <span className="text-gray-500">
+                                • {formatDateTime(reminderSummary.sentAt)}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))
@@ -805,33 +898,115 @@ export const AppointmentManagement: React.FC = () => {
               </div>
 
               <div>
-                <h3 className="font-medium text-secondary-900 mb-2">Notification WhatsApp</h3>
-                <div className="bg-gray-50 p-3 rounded-lg space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span>Statut:</span>
-                    <span className={`text-sm font-medium ${selectedAppointment.whatsappNotification?.status === 'sent' ? 'text-green-600' : selectedAppointment.whatsappNotification?.status === 'failed' ? 'text-red-600' : 'text-gray-600'}`}>
-                      {formatWhatsAppStatus(selectedAppointment.whatsappNotification?.status)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Dernier envoi:</span>
-                    <span>{formatDateTime(selectedAppointment.whatsappNotification?.lastSentAt)}</span>
-                  </div>
-                  {selectedAppointment.whatsappNotification?.messageId && (
-                    <div className="text-xs text-gray-500 break-all">
-                      ID message: {selectedAppointment.whatsappNotification.messageId}
+                <h3 className="font-medium text-secondary-900 mb-2">Notification de confirmation</h3>
+                {(() => {
+                  const confirmationSummary = selectedAppointment.notificationSummary?.confirmation;
+                  const meta = getSummaryMeta(confirmationSummary);
+                  return (
+                    <div className="bg-gray-50 p-3 rounded-lg space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span>Statut:</span>
+                        <span className={`text-sm font-medium ${meta.color}`}>{meta.label}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span>Dernier envoi:</span>
+                        <span>{formatDateTime(confirmationSummary?.sentAt || confirmationSummary?.lastAttemptAt)}</span>
+                      </div>
+                      {confirmationSummary?.messageSid && (
+                        <div className="text-xs text-gray-500 break-all">
+                          SID: {confirmationSummary.messageSid}
+                        </div>
+                      )}
+                      {confirmationSummary?.error && (
+                        <div className="text-xs text-red-600">
+                          Erreur: {confirmationSummary.error}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  {selectedAppointment.whatsappNotification?.error && (
-                    <div className="text-xs text-red-600">
-                      Erreur: {selectedAppointment.whatsappNotification.error}
+                  );
+                })()}
+              </div>
+              <div>
+                <h3 className="font-medium text-secondary-900 mb-2">Rappel WhatsApp</h3>
+                {(() => {
+                  const reminderSummary = selectedAppointment.notificationSummary?.reminder;
+                  const meta = getSummaryMeta(reminderSummary);
+                  return (
+                    <div className="bg-gray-50 p-3 rounded-lg space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span>Statut:</span>
+                        <span className={`text-sm font-medium ${meta.color}`}>{meta.label}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span>Planifié pour:</span>
+                        <span>{formatDateTime(reminderSummary?.scheduledAt)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span>Dernier essai:</span>
+                        <span>{formatDateTime(reminderSummary?.lastAttemptAt)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span>Envoi:</span>
+                        <span>{formatDateTime(reminderSummary?.sentAt)}</span>
+                      </div>
+                      {reminderSummary?.error && (
+                        <div className="text-xs text-red-600">
+                          Erreur: {reminderSummary.error}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
             </div>
-          </div>
             </div>
+          </div>
+            {selectedAppointment.notifications && selectedAppointment.notifications.length > 0 && (
+              <div className="mt-6">
+                <h3 className="font-medium text-secondary-900 mb-2">Historique des envois WhatsApp</h3>
+                <div className="bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200 text-sm">
+                      <thead className="bg-gray-100">
+                        <tr>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Téléphone</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Erreur</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {selectedAppointment.notifications.map((log) => {
+                          const meta = getSummaryMeta({ status: log.status, error: log.error });
+                          return (
+                            <tr key={log._id}>
+                              <td className="px-4 py-2 whitespace-nowrap text-gray-700">
+                                {formatDateTime(log.sentAt || log.lastAttemptAt || log.createdAt)}
+                              </td>
+                              <td className="px-4 py-2 whitespace-nowrap text-gray-700">
+                                {NOTIFICATION_TYPE_LABELS[log.type] || log.type}
+                              </td>
+                              <td className={`px-4 py-2 whitespace-nowrap ${meta.color}`}>
+                                {meta.label}
+                              </td>
+                              <td className="px-4 py-2 whitespace-nowrap text-gray-700">
+                                {log.phoneNumber || '—'}
+                              </td>
+                              <td className="px-4 py-2 text-red-600 text-xs max-w-xs">
+                                <div className="truncate" title={log.error || ''}>
+                                  {log.error || '—'}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {selectedAppointment.notes && (
               <div className="mt-6">

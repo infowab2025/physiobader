@@ -2,8 +2,13 @@ const { validationResult } = require('express-validator');
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const Service = require('../models/Service');
-const { sendAppointmentWhatsApp } = require('../services/whatsappService');
-const { normalizePhoneNumber } = require('../utils/phone');
+const Notification = require('../models/Notification');
+const {
+  queueConfirmationNotification,
+  ensureReminderNotification,
+  refreshAppointmentSummary,
+  getNotificationSummaryForAppointments
+} = require('../services/outboundNotificationService');
 
 // @desc    Get appointments
 // @route   GET /api/appointments
@@ -40,9 +45,20 @@ const getAppointments = async (req, res) => {
       .skip((page - 1) * limit);
 
     const total = await Appointment.countDocuments(filter);
+    const appointmentIds = appointments.map((appt) => appt._id);
+    const summaryMap = await getNotificationSummaryForAppointments(appointmentIds);
+
+    const serializedAppointments = appointments.map((appointment) => {
+      const plain = appointment.toObject ? appointment.toObject({ virtuals: true }) : appointment;
+      const summary = summaryMap[appointment._id.toString()] || {};
+      return {
+        ...plain,
+        notificationSummary: summary
+      };
+    });
 
     res.json({
-      appointments,
+      appointments: serializedAppointments,
       totalPages: Math.ceil(total / limit),
       currentPage: page,
       total
@@ -63,7 +79,14 @@ const createAppointment = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { patient, kine, service, date, time, notes, discount = 0 } = req.body;
+    const payload = {
+      ...req.body,
+      patient: req.body.patient || req.body.patientId,
+      kine: req.body.kine || req.body.kineId,
+      service: req.body.service || req.body.serviceId
+    };
+
+    const { patient, kine, service, date, time, notes, discount = 0 } = payload;
 
     // Verify entities exist
     const [patientDoc, kineDoc, serviceDoc] = await Promise.all([
@@ -113,50 +136,16 @@ const createAppointment = async (req, res) => {
       { path: 'service', select: 'name category price duration' }
     ]);
 
-    const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
+    await queueConfirmationNotification(appointment);
+    await ensureReminderNotification(appointment);
+    const summary = await refreshAppointmentSummary(appointment._id);
 
-    if (!patientPhone) {
-      const whatsappNotification = {
-        status: 'failed',
-        lastSentAt: new Date(),
-        messageId: null,
-        error: 'Numéro de téléphone du patient manquant'
-      };
-      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-      appointment.whatsappNotification = whatsappNotification;
-    } else {
-      try {
-        const response = await sendAppointmentWhatsApp({
-          to: patientPhone,
-          appointment
-        });
-
-        const messageId = response?.messages?.[0]?.id || null;
-        const whatsappNotification = {
-          status: 'sent',
-          lastSentAt: new Date(),
-          messageId,
-          error: null
-        };
-        await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-        appointment.whatsappNotification = whatsappNotification;
-      } catch (notifyError) {
-        const errorDetail = notifyError.response?.data?.error || notifyError.response?.data || notifyError.message;
-        console.error('WhatsApp notification error:', errorDetail);
-        const whatsappNotification = {
-          status: 'failed',
-          lastSentAt: new Date(),
-          messageId: null,
-          error: typeof errorDetail === 'string' ? errorDetail : JSON.stringify(errorDetail)
-        };
-        await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-        appointment.whatsappNotification = whatsappNotification;
-      }
-    }
+    const appointmentData = appointment.toObject({ virtuals: true });
+    appointmentData.notificationSummary = summary;
 
     res.status(201).json({
       message: 'Appointment created successfully',
-      appointment
+      appointment: appointmentData
     });
   } catch (error) {
     console.error('Create appointment error:', error);
@@ -202,9 +191,17 @@ const updateAppointment = async (req, res) => {
       { path: 'service', select: 'name category price duration' }
     ]);
 
+    let appointmentData = null;
+    if (updatedAppointment) {
+      await ensureReminderNotification(updatedAppointment);
+      const summary = await refreshAppointmentSummary(updatedAppointment._id);
+      appointmentData = updatedAppointment.toObject({ virtuals: true });
+      appointmentData.notificationSummary = summary;
+    }
+
     res.json({
       message: 'Appointment updated successfully',
-      appointment: updatedAppointment
+      appointment: appointmentData || updatedAppointment
     });
   } catch (error) {
     console.error('Update appointment error:', error);
@@ -260,7 +257,18 @@ const getAppointmentById = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    res.json(appointment);
+    const [summary, notifications] = await Promise.all([
+      refreshAppointmentSummary(appointment._id),
+      Notification.find({ channel: 'whatsapp', appointment: appointment._id })
+        .sort({ createdAt: -1 })
+        .lean()
+    ]);
+
+    const appointmentData = appointment.toObject({ virtuals: true });
+    appointmentData.notificationSummary = summary;
+    appointmentData.notifications = notifications;
+
+    res.json(appointmentData);
   } catch (error) {
     console.error('Get appointment by ID error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -287,51 +295,47 @@ const sendAppointmentNotification = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const patientPhone = normalizePhoneNumber(appointment.patient?.phone);
-    if (!patientPhone) {
-      const whatsappNotification = {
-        status: 'failed',
-        lastSentAt: new Date(),
-        messageId: null,
-        error: 'Numéro de téléphone du patient manquant'
-      };
-      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-      return res.status(400).json({ message: whatsappNotification.error });
-    }
+    await queueConfirmationNotification(appointment);
+    const [summary, latestNotification] = await Promise.all([
+      refreshAppointmentSummary(appointment._id),
+      Notification.findOne({
+        channel: 'whatsapp',
+        appointment: appointment._id,
+        type: 'confirmation'
+      }).sort({ createdAt: -1 }).lean()
+    ]);
 
-    try {
-      const response = await sendAppointmentWhatsApp({
-        to: patientPhone,
-        appointment
+    if (!latestNotification) {
+      return res.status(202).json({
+        message: 'Notification WhatsApp en cours de traitement',
+        summary
       });
-
-      const messageId = response?.messages?.[0]?.id || null;
-      const whatsappNotification = {
-        status: 'sent',
-        lastSentAt: new Date(),
-        messageId,
-        error: null
-      };
-      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-
-      res.json({ message: 'WhatsApp notification sent successfully', messageId });
-    } catch (error) {
-      const errorDetail = error.response?.data?.error || error.response?.data || error.message;
-      console.error('Manual WhatsApp notification error:', errorDetail);
-      const whatsappNotification = {
-        status: 'failed',
-        lastSentAt: new Date(),
-        messageId: null,
-        error: typeof errorDetail === 'string' ? errorDetail : JSON.stringify(errorDetail)
-      };
-      await Appointment.findByIdAndUpdate(appointment._id, { whatsappNotification });
-      const errorMessage = typeof errorDetail === 'string' ? errorDetail : 'Échec de l\'envoi de la notification WhatsApp';
-      res.status(500).json({ message: errorMessage });
     }
+
+    if (latestNotification.status === 'sent') {
+      return res.json({
+        message: 'Notification WhatsApp envoyée avec succès',
+        notification: latestNotification,
+        summary
+      });
+    }
+
+    if (latestNotification.status === 'failed') {
+      return res.status(202).json({
+        message: latestNotification.error || 'Échec de l\'envoi de la notification WhatsApp',
+        notification: latestNotification,
+        summary
+      });
+    }
+
+    return res.status(202).json({
+      message: 'Notification WhatsApp planifiée',
+      notification: latestNotification,
+      summary
+    });
   } catch (error) {
-    console.error('Manual WhatsApp notification error:', error.response?.data || error.message);
-    const errorMessage = error.response?.data?.error || error.response?.data?.message || 'Échec de l\'envoi de la notification WhatsApp';
-    res.status(500).json({ message: errorMessage });
+    console.error('Manual WhatsApp notification error:', error?.message || error);
+    res.status(500).json({ message: 'Erreur interne lors de l\'envoi de la notification WhatsApp' });
   }
 };
 

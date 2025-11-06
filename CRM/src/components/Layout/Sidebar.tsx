@@ -26,7 +26,8 @@ import {
   Shield,
   User,
   Upload,
-  X
+  X,
+  AlertTriangle
 } from 'lucide-react';import logo from '../../public/imagephysio.png';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -46,6 +47,7 @@ const adminMenuItems = [
   { icon: BarChart3, label: 'Suivi Kinés', path: '/admin/kine-tracking' },
   { icon: MessageSquare, label: 'Communication', path: '/admin/communication' },
   { icon: Bell, label: 'Notifications', path: '/admin/notifications' },
+  { icon: AlertTriangle, label: 'Notifications WhatsApp', path: '/admin/whatsapp-notifications' },
   { icon: Settings, label: 'Paramètres', path: '/admin/settings' },
 ];
 

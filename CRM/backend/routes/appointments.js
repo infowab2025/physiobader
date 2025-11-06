@@ -32,9 +32,39 @@ router.get('/:id', auth, getAppointmentById);
 // @access  Private
 router.post('/', [
   auth,
-  body('patient').isMongoId().withMessage('Valid patient ID is required'),
-  body('kine').isMongoId().withMessage('Valid kine ID is required'),
-  body('service').isMongoId().withMessage('Valid service ID is required'),
+  body('patient').custom((_, { req }) => {
+    const id = req.body.patient || req.body.patientId;
+    if (!id) {
+      throw new Error('Valid patient ID is required');
+    }
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+      throw new Error('Valid patient ID is required');
+    }
+    req.body.patient = id;
+    return true;
+  }),
+  body('kine').custom((_, { req }) => {
+    const id = req.body.kine || req.body.kineId;
+    if (!id) {
+      throw new Error('Valid kine ID is required');
+    }
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+      throw new Error('Valid kine ID is required');
+    }
+    req.body.kine = id;
+    return true;
+  }),
+  body('service').custom((_, { req }) => {
+    const id = req.body.service || req.body.serviceId;
+    if (!id) {
+      throw new Error('Valid service ID is required');
+    }
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+      throw new Error('Valid service ID is required');
+    }
+    req.body.service = id;
+    return true;
+  }),
   body('date').isISO8601().withMessage('Valid date is required'),
   body('time').matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Valid time format required (HH:MM)'),
   body('discount').optional().isNumeric().isFloat({ min: 0, max: 100 }).withMessage('Discount must be between 0 and 100')
