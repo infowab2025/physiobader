@@ -11,8 +11,8 @@ import {
   ToggleLeft,
   ToggleRight
 } from 'lucide-react';
-import axios from 'axios';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface Service {
   _id: string;
@@ -48,6 +48,7 @@ const categoryColors = {
 };
 
 export const ServiceManagement: React.FC = () => {
+  const { apiClient } = useAuth();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -75,7 +76,7 @@ export const ServiceManagement: React.FC = () => {
       const params = new URLSearchParams();
       if (categoryFilter) params.append('category', categoryFilter);
       
-      const response = await axios.get(`services?${params}`);
+      const response = await apiClient.get(`services?${params}`);
       let filteredServices = Array.isArray(response.data) ? response.data : [];
       
       if (searchTerm) {
@@ -100,7 +101,7 @@ export const ServiceManagement: React.FC = () => {
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('services', newService);
+      await apiClient.post('services', newService);
       toast.success('Service créé avec succès');
       setShowCreateModal(false);
       setNewService({
@@ -120,7 +121,7 @@ export const ServiceManagement: React.FC = () => {
 
   const handleUpdateService = async (serviceId: string, updates: Partial<Service>) => {
     try {
-      await axios.put(`services/${serviceId}`, updates);
+      await apiClient.put(`services/${serviceId}`, updates);
       toast.success('Service mis à jour');
       setEditingService(null);
       fetchServices();
@@ -133,7 +134,7 @@ export const ServiceManagement: React.FC = () => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce service ?')) return;
     
     try {
-      await axios.delete(`services/${serviceId}`);
+      await apiClient.delete(`services/${serviceId}`);
       toast.success('Service supprimé');
       fetchServices();
     } catch (error) {
