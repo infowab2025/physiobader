@@ -38,17 +38,6 @@ export const KineManagement: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingKine, setEditingKine] = useState<Kine | null>(null);
 
-  const [newKine, setNewKine] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    password: '',
-    phone: '',
-    specialization: '',
-    commissionRate: 0,
-    isAvailable: true,
-  });
-
   useEffect(() => {
     fetchKines();
   }, []);
@@ -73,22 +62,29 @@ export const KineManagement: React.FC = () => {
     }
   };
 
-  const handleCreateKine = async (e: React.FormEvent) => {
+  const handleCreateKine = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData.entries()) as Record<string, string>;
+    const phone = normalizePhoneForApi(payload.phone as string | undefined);
+    if (phone) {
+      payload.phone = phone;
+    } else {
+      delete payload.phone;
+    }
+    payload.commissionRate = payload.commissionRate ? String(Number(payload.commissionRate)) : '0';
+    const isAvailable = formData.get('isAvailable') === 'on';
     try {
-      const payload = { ...newKine };
-      const phone = normalizePhoneForApi(newKine.phone);
-      if (phone) {
-        payload.phone = phone;
-      } else {
-        delete payload.phone;
-      }
-
-      const response = await apiClient.post<ApiResponse<Kine>>('kines', payload);
+      const response = await apiClient.post<ApiResponse<Kine>>('kines', {
+        ...payload,
+        commissionRate: Number(payload.commissionRate || 0),
+        isAvailable
+      });
       if (response.data.success) {
         toast.success('Kinésithérapeute créé avec succès');
         setShowCreateModal(false);
-        setNewKine({ firstName: '', lastName: '', email: '', password: '', phone: '', specialization: '', commissionRate: 0, isAvailable: true });
+        form.reset();
         fetchKines();
       } else {
         toast.error(response.data.error || 'Erreur lors de la création');
@@ -111,9 +107,15 @@ export const KineManagement: React.FC = () => {
     } else {
       data.phone = '';
     }
+    data.commissionRate = data.commissionRate ? String(Number(data.commissionRate)) : '';
+    const isAvailable = formData.get('isAvailable') === 'on';
 
     try {
-      const response = await apiClient.put<ApiResponse<Kine>>(`kines/${editingKine._id}`, data);
+      const response = await apiClient.put<ApiResponse<Kine>>(`kines/${editingKine._id}`, {
+        ...data,
+        commissionRate: data.commissionRate === '' ? undefined : Number(data.commissionRate),
+        isAvailable
+      });
       if (response.data.success) {
         toast.success('Kinésithérapeute mis à jour avec succès');
         setEditingKine(null);
@@ -257,7 +259,7 @@ export const KineManagement: React.FC = () => {
               {!editingKine && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
-                  <input type="password" value={newKine.password} onChange={(e) => setNewKine({ ...newKine, password: e.target.value })} name="password" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
+                  <input type="password" name="password" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
                 </div>
               )}
               <div>
@@ -273,7 +275,7 @@ export const KineManagement: React.FC = () => {
                 <input type="number" defaultValue={editingKine?.commissionRate} name="commissionRate" className="w-full px-3 py-2 border border-gray-300 rounded-lg" min="0" max="100" />
               </div>
               <div className="flex items-center space-x-2">
-                <input type="checkbox" defaultChecked={editingKine?.isAvailable} name="isAvailable" className="h-4 w-4 text-primary-600 border-gray-300 rounded" />
+                <input type="checkbox" defaultChecked={editingKine?.isAvailable ?? true} name="isAvailable" className="h-4 w-4 text-primary-600 border-gray-300 rounded" />
                 <label className="text-sm font-medium text-gray-700">Disponible</label>
               </div>
               <div className="flex space-x-3 pt-4">
