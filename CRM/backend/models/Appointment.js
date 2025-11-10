@@ -16,6 +16,14 @@ const appointmentSchema = new mongoose.Schema({
     ref: 'Service',
     required: true
   },
+  room: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Room'
+  },
+  equipment: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Equipment'
+  }],
   date: {
     type: Date,
     required: true

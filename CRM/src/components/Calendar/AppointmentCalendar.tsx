@@ -14,6 +14,18 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppointment } from '../../contexts/AppointmentContext';
 
+interface CalendarRoom {
+  _id: string;
+  name: string;
+  number: string;
+}
+
+interface CalendarEquipment {
+  _id: string;
+  name: string;
+  status?: string;
+}
+
 interface CalendarEvent {
   _id: string;
   title: string;
@@ -35,7 +47,8 @@ interface CalendarEvent {
     duration: number;
   };
   status: 'scheduled' | 'completed' | 'cancelled' | 'no_show';
-  room?: string;
+  room?: CalendarRoom;
+  equipment?: CalendarEquipment[];
 }
 
 interface NewAppointmentData {
@@ -44,6 +57,8 @@ interface NewAppointmentData {
   service: string;
   date: string;
   time: string;
+  room: string;
+  equipment: string[];
 }
 
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
@@ -68,11 +83,15 @@ export const AppointmentCalendar: React.FC = () => {
     kine: '',
     service: '',
     date: '',
-    time: ''
+    time: '',
+    room: '',
+    equipment: []
   });
   const [patients, setPatients] = useState<any[]>([]);
   const [kines, setKines] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [equipmentOptions, setEquipmentOptions] = useState<any[]>([]);
 
   useEffect(() => {
     fetchAppointments();
@@ -86,14 +105,18 @@ export const AppointmentCalendar: React.FC = () => {
 
   const fetchModalData = async () => {
     try {
-      const [patientsRes, kinesRes, servicesRes] = await Promise.all([
+      const [patientsRes, kinesRes, servicesRes, roomsRes, equipmentRes] = await Promise.all([
         apiClient.get('users?role=patient&limit=1000'),
         apiClient.get('users/role/kines'),
-        apiClient.get('services')
+        apiClient.get('services'),
+        apiClient.get('rooms'),
+        apiClient.get('equipment')
       ]);
       setPatients(patientsRes.data.users || []);
       setKines(kinesRes.data.data || []);
       setServices(servicesRes.data || []);
+      setRooms(Array.isArray(roomsRes.data) ? roomsRes.data : []);
+      setEquipmentOptions(equipmentRes.data?.data || []);
     } catch (error) {
       toast.error("Erreur lors du chargement des données du formulaire.");
     }
@@ -108,7 +131,10 @@ export const AppointmentCalendar: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('appointments', newAppointment);
+      await apiClient.post('appointments', {
+        ...newAppointment,
+        equipment: newAppointment.equipment
+      });
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
       setNewAppointment({
@@ -116,7 +142,9 @@ export const AppointmentCalendar: React.FC = () => {
         kine: '',
         service: '',
         date: '',
-        time: ''
+        time: '',
+        room: '',
+        equipment: []
       });
       triggerRefetch();
     } catch (error: any) {
@@ -130,7 +158,17 @@ export const AppointmentCalendar: React.FC = () => {
 
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
-    const updatedData = Object.fromEntries(formData.entries());
+    const getValue = (key: string) => (formData.get(key) || '').toString();
+    const updatedData = {
+      patient: getValue('patient'),
+      kine: getValue('kine'),
+      service: getValue('service'),
+      date: getValue('date'),
+      time: getValue('time'),
+      status: getValue('status'),
+      room: getValue('room'),
+      equipment: formData.getAll('equipment').map(value => value.toString())
+    };
 
     try {
       await apiClient.put(`appointments/${selectedEvent._id}`, updatedData);
@@ -157,6 +195,11 @@ export const AppointmentCalendar: React.FC = () => {
         toast.error(error.response?.data?.message || 'Erreur lors de la suppression');
       }
     }
+  };
+
+  const handleEquipmentSelection = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedValues = Array.from(e.target.selectedOptions).map(option => option.value);
+    setNewAppointment(prev => ({ ...prev, equipment: selectedValues }));
   };
 
   const fetchAppointments = async () => {
@@ -190,7 +233,8 @@ export const AppointmentCalendar: React.FC = () => {
           kine: apt.kine,
           service: apt.service,
           status: apt.status,
-          room: apt.room
+          room: apt.room,
+          equipment: apt.equipment || []
         }
       });
 
@@ -436,6 +480,17 @@ export const AppointmentCalendar: React.FC = () => {
                         <div className="text-xs opacity-75">
                           {event.kine.firstName} {event.kine.lastName}
                         </div>
+                        {event.room && (
+                          <div className="text-xs opacity-75 flex items-center space-x-1">
+                            <MapPin className="w-3 h-3" />
+                            <span>Salle {event.room.number}</span>
+                          </div>
+                        )}
+                        {event.equipment && event.equipment.length > 0 && (
+                          <div className="text-[10px] opacity-75 mt-1">
+                            Matériel: {event.equipment.map(eq => eq.name).join(', ')}
+                          </div>
+                        )}
                       </div>
                     ))}
                 </div>
@@ -644,6 +699,37 @@ export const AppointmentCalendar: React.FC = () => {
                 ))}
               </select>
 
+              <select
+                value={newAppointment.room}
+                onChange={(e) => setNewAppointment({ ...newAppointment, room: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                required
+              >
+                <option value="">Sélectionner une salle</option>
+                {rooms.map(room => (
+                  <option key={room._id} value={room._id}>
+                    {room.name} ({room.number})
+                  </option>
+                ))}
+              </select>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Matériel nécessaire</label>
+                <select
+                  multiple
+                  value={newAppointment.equipment}
+                  onChange={handleEquipmentSelection}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 min-h-[100px]"
+                >
+                  {equipmentOptions.map((item: any) => (
+                    <option key={item._id} value={item._id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">Maintenir Ctrl/Cmd pour sélectionner plusieurs éléments</p>
+              </div>
+
               <input
                 type="date"
                 value={newAppointment.date}
@@ -729,6 +815,37 @@ export const AppointmentCalendar: React.FC = () => {
                     </option>
                   ))}
                 </select>
+
+                <select
+                  defaultValue={selectedEvent.room?._id || ''}
+                  name="room"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner une salle</option>
+                  {rooms.map(room => (
+                    <option key={room._id} value={room._id}>
+                      {room.name} ({room.number})
+                    </option>
+                  ))}
+                </select>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Matériel nécessaire</label>
+                  <select
+                    name="equipment"
+                    multiple
+                    defaultValue={selectedEvent.equipment?.map(eq => eq._id) || []}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 min-h-[100px]"
+                  >
+                    {equipmentOptions.map((item: any) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Laisser vide si aucun matériel n'est requis</p>
+                </div>
 
                 <input
                   type="date"

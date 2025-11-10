@@ -2,6 +2,8 @@ const { validationResult } = require('express-validator');
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 const Service = require('../models/Service');
+const Room = require('../models/Room');
+const Equipment = require('../models/Equipment');
 const Notification = require('../models/Notification');
 const {
   queueConfirmationNotification,
@@ -40,6 +42,8 @@ const getAppointments = async (req, res) => {
       .populate('patient', 'firstName lastName email phone')
       .populate('kine', 'firstName lastName specialization')
       .populate('service', 'name category price duration')
+      .populate('room', 'name number')
+      .populate('equipment', 'name status')
       .sort({ date: 1, time: 1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -83,20 +87,39 @@ const createAppointment = async (req, res) => {
       ...req.body,
       patient: req.body.patient || req.body.patientId,
       kine: req.body.kine || req.body.kineId,
-      service: req.body.service || req.body.serviceId
+      service: req.body.service || req.body.serviceId,
+      room: req.body.room || req.body.roomId,
+      equipment: req.body.equipment || req.body.equipmentIds
     };
 
-    const { patient, kine, service, date, time, notes, discount = 0 } = payload;
+    const normalizedEquipment = Array.isArray(payload.equipment)
+      ? payload.equipment.filter(Boolean)
+      : payload.equipment
+        ? [payload.equipment]
+        : [];
+
+    const { patient, kine, service, date, time, notes, discount = 0, room } = payload;
 
     // Verify entities exist
-    const [patientDoc, kineDoc, serviceDoc] = await Promise.all([
+    const [patientDoc, kineDoc, serviceDoc, roomDoc] = await Promise.all([
       User.findById(patient),
       User.findById(kine),
-      Service.findById(service)
+      Service.findById(service),
+      room ? Room.findById(room) : Promise.resolve(null)
     ]);
 
     if (!patientDoc || patientDoc.role !== 'patient') {
       return res.status(400).json({ message: 'Invalid patient' });
+    }
+    if (room && !roomDoc) {
+      return res.status(400).json({ message: 'Invalid room' });
+    }
+
+    if (normalizedEquipment.length > 0) {
+      const equipments = await Equipment.find({ _id: { $in: normalizedEquipment } });
+      if (equipments.length !== normalizedEquipment.length) {
+        return res.status(400).json({ message: 'Invalid equipment selection' });
+      }
     }
     if (!kineDoc || kineDoc.role !== 'kine') {
       return res.status(400).json({ message: 'Invalid kinesiotherapist' });
@@ -124,6 +147,8 @@ const createAppointment = async (req, res) => {
       date: new Date(date),
       time,
       notes,
+      room: room || undefined,
+      equipment: normalizedEquipment,
       amount: serviceDoc.price,
       discount,
       finalAmount: serviceDoc.price * (1 - discount / 100)
@@ -133,7 +158,9 @@ const createAppointment = async (req, res) => {
     await appointment.populate([
       { path: 'patient', select: 'firstName lastName email phone' },
       { path: 'kine', select: 'firstName lastName specialization' },
-      { path: 'service', select: 'name category price duration' }
+      { path: 'service', select: 'name category price duration' },
+      { path: 'room', select: 'name number' },
+      { path: 'equipment', select: 'name status' }
     ]);
 
     await queueConfirmationNotification(appointment);
@@ -181,6 +208,34 @@ const updateAppointment = async (req, res) => {
       req.body.finalAmount = appointment.amount * (1 - req.body.discount / 100);
     }
 
+    if (req.body.room === '') {
+      delete req.body.room;
+    }
+
+    if (req.body.room) {
+      const roomExists = await Room.findById(req.body.room);
+      if (!roomExists) {
+        return res.status(400).json({ message: 'Invalid room' });
+      }
+    }
+
+    if (req.body.equipment !== undefined) {
+      const normalizedEquipment = Array.isArray(req.body.equipment)
+        ? req.body.equipment.filter(Boolean)
+        : req.body.equipment
+          ? [req.body.equipment]
+          : [];
+
+      if (normalizedEquipment.length > 0) {
+        const equipments = await Equipment.find({ _id: { $in: normalizedEquipment } });
+        if (equipments.length !== normalizedEquipment.length) {
+          return res.status(400).json({ message: 'Invalid equipment selection' });
+        }
+      }
+
+      req.body.equipment = normalizedEquipment;
+    }
+
     const updatedAppointment = await Appointment.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -188,7 +243,9 @@ const updateAppointment = async (req, res) => {
     ).populate([
       { path: 'patient', select: 'firstName lastName email phone' },
       { path: 'kine', select: 'firstName lastName specialization' },
-      { path: 'service', select: 'name category price duration' }
+      { path: 'service', select: 'name category price duration' },
+      { path: 'room', select: 'name number' },
+      { path: 'equipment', select: 'name status' }
     ]);
 
     let appointmentData = null;
@@ -243,7 +300,9 @@ const getAppointmentById = async (req, res) => {
     const appointment = await Appointment.findById(req.params.id)
       .populate('patient', 'firstName lastName email phone')
       .populate('kine', 'firstName lastName specialization')
-      .populate('service', 'name category price duration');
+      .populate('service', 'name category price duration')
+      .populate('room', 'name number')
+      .populate('equipment', 'name status');
 
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
@@ -280,7 +339,9 @@ const sendAppointmentNotification = async (req, res) => {
     const appointment = await Appointment.findById(req.params.id)
       .populate('patient', 'firstName lastName email phone')
       .populate('kine', 'firstName lastName specialization')
-      .populate('service', 'name category price duration');
+      .populate('service', 'name category price duration')
+      .populate('room', 'name number')
+      .populate('equipment', 'name status');
 
     if (!appointment) {
       return res.status(404).json({ message: 'Appointment not found' });
