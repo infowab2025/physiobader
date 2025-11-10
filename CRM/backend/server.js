@@ -557,7 +557,7 @@ async function ensureBaselineData() {
     const kine = await ensureAccount({
       firstName: 'Ahmed',
       lastName: 'Benali',
-      email: process.env.DEFAULT_KINE_EMAIL || 'kine@kinecare.com',
+      email: process.env.DEFAULT_KINE_EMAIL || 'ahmed@kinecare.com',
       password: process.env.DEFAULT_KINE_PASSWORD || 'kine123',
       role: 'kine',
       phone: '+212611223344',
@@ -567,15 +567,15 @@ async function ensureBaselineData() {
     });
 
     const patientDemo = await ensureAccount({
-      firstName: 'Yssir',
-      lastName: 'bakhalek',
-      email: process.env.DEFAULT_PATIENT_EMAIL || 'patient@kinecare.com',
+      firstName: 'Fatima',
+      lastName: 'Zahra',
+      email: process.env.DEFAULT_PATIENT_EMAIL || 'fatima@example.com',
       password: process.env.DEFAULT_PATIENT_PASSWORD || 'patient123',
       role: 'patient',
-      phone: '+212603911416',
+      phone: '+212699887766',
       address: 'Casablanca, Maroc',
       assignedKine: kine._id,
-      nombreDeSeance: 10,
+      nombreDeSeance: 6,
       pathologies: [
         { name: 'Lombalgie', description: 'Douleur chronique au bas du dos' }
       ]
