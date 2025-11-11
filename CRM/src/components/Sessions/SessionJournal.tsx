@@ -153,6 +153,17 @@ export const SessionJournal: React.FC = () => {
     });
   }, [sessions, viewFilters]);
 
+  const searchSuggestions = useMemo(() => {
+    const entries: string[] = [];
+    patients.forEach((patient) => {
+      entries.push(`${patient.firstName} ${patient.lastName}`.trim());
+    });
+    kines.forEach((kine) => {
+      entries.push(`${kine.firstName} ${kine.lastName}`.trim());
+    });
+    return Array.from(new Set(entries.filter(Boolean))).slice(0, 10);
+  }, [patients, kines]);
+
   const fetchKines = async () => {
     try {
       const response = await apiClient.get('users/role/kines');
@@ -330,7 +341,13 @@ export const SessionJournal: React.FC = () => {
                 value={viewFilters.search}
                 onChange={(e) => setViewFilters({ ...viewFilters, search: e.target.value })}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                list="session-journal-search"
               />
+              <datalist id="session-journal-search">
+                {searchSuggestions.map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
+                ))}
+              </datalist>
             </div>
           </div>
           <div>

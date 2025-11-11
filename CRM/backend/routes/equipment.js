@@ -4,7 +4,9 @@ const {
   getEquipment,
   createEquipment,
   updateEquipment,
-  deleteEquipment
+  deleteEquipment,
+  useEquipment,
+  releaseEquipment
 } = require('../controllers/equipmentController');
 
 const router = express.Router();
@@ -19,5 +21,8 @@ router.route('/:id')
   .get(auth, getEquipment)
   .put(auth, authorize('admin'), updateEquipment)
   .delete(auth, authorize('admin'), deleteEquipment);
+
+router.post('/:id/use', auth, authorize('kine', 'admin'), useEquipment);
+router.post('/:id/release', auth, authorize('kine', 'admin'), releaseEquipment);
 
 module.exports = router;

@@ -56,7 +56,7 @@ export const PatientPayments: React.FC<PatientPaymentsProps> = ({ patientId }) =
   const fetchPatientPayments = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get(`payments/patient/${patientId}`);
+      const response = await apiClient.get(`/payments/patient/${patientId}`);
       setPayments(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       toast.error('Erreur lors du chargement des paiements du patient');

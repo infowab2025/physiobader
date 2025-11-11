@@ -19,6 +19,7 @@ const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
 const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
+const adminRoutes = require('./routes/admin');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
@@ -780,6 +781,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/equipment', equipmentRoutes);
 app.use('/api/kines', kinesRoutes);
 app.use('/api/documents', documentRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

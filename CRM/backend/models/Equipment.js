@@ -23,6 +23,14 @@ const EquipmentSchema = new mongoose.Schema({
     enum: ['disponible', 'en utilisation', 'en maintenance'],
     default: 'disponible'
   },
+  currentKine: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  lastUsedAt: {
+    type: Date
+  },
   purchaseDate: {
     type: Date
   },

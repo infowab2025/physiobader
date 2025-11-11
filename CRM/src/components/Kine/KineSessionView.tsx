@@ -52,6 +52,11 @@ export const KineSessionView: React.FC = () => {
     status: 'completed'
   });
 
+  const searchSuggestions = useMemo(() => {
+    const entries = completedAppointments.map(appt => `${appt.patient.firstName} ${appt.patient.lastName}`.trim());
+    return Array.from(new Set(entries.filter(Boolean))).slice(0, 10);
+  }, [completedAppointments]);
+
   useEffect(() => {
     if (user?._id) {
       fetchCompletedAppointments();
@@ -125,7 +130,13 @@ export const KineSessionView: React.FC = () => {
               onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
               placeholder="Patient, service..."
               className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              list="kine-session-search"
             />
+            <datalist id="kine-session-search">
+              {searchSuggestions.map((suggestion) => (
+                <option key={suggestion} value={suggestion} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label className="text-xs font-medium text-secondary-500">Date</label>

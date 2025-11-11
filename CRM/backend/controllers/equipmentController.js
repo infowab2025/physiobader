@@ -16,7 +16,8 @@ const getEquipments = async (req, res) => {
       filter.status = status;
     }
 
-    const equipments = await Equipment.find(filter);
+    const equipments = await Equipment.find(filter)
+      .populate('currentKine', 'firstName lastName');
     res.status(200).json({ success: true, count: equipments.length, data: equipments });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Server Error' });
@@ -28,7 +29,8 @@ const getEquipments = async (req, res) => {
 // @access  Private (Admin)
 const getEquipment = async (req, res) => {
   try {
-    const equipment = await Equipment.findById(req.params.id);
+    const equipment = await Equipment.findById(req.params.id)
+      .populate('currentKine', 'firstName lastName');
     if (!equipment) {
       return res.status(404).json({ success: false, error: 'Equipment not found' });
     }
@@ -58,7 +60,7 @@ const updateEquipment = async (req, res) => {
     const equipment = await Equipment.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
-    });
+    }).populate('currentKine', 'firstName lastName');
     if (!equipment) {
       return res.status(404).json({ success: false, error: 'Equipment not found' });
     }
@@ -83,10 +85,71 @@ const deleteEquipment = async (req, res) => {
   }
 };
 
+const useEquipment = async (req, res) => {
+  try {
+    const equipment = await Equipment.findById(req.params.id);
+    if (!equipment) {
+      return res.status(404).json({ message: 'Equipment not found' });
+    }
+
+    if (equipment.status === 'en maintenance') {
+      return res.status(400).json({ message: 'Equipment currently in maintenance' });
+    }
+
+    if (
+      equipment.status === 'en utilisation' &&
+      equipment.currentKine &&
+      equipment.currentKine.toString() !== req.user._id.toString()
+    ) {
+      return res.status(400).json({ message: 'Equipment already in use by another kine' });
+    }
+
+    equipment.status = 'en utilisation';
+    equipment.currentKine = req.user._id;
+    equipment.lastUsedAt = new Date();
+    await equipment.save();
+    await equipment.populate('currentKine', 'firstName lastName');
+
+    res.json({ message: 'Équipement réservé', data: equipment });
+  } catch (error) {
+    console.error('Use equipment error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+const releaseEquipment = async (req, res) => {
+  try {
+    const equipment = await Equipment.findById(req.params.id);
+    if (!equipment) {
+      return res.status(404).json({ message: 'Equipment not found' });
+    }
+
+    if (
+      equipment.currentKine &&
+      equipment.currentKine.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin'
+    ) {
+      return res.status(403).json({ message: 'Vous ne pouvez pas libérer un matériel utilisé par un autre kiné' });
+    }
+
+    equipment.status = 'disponible';
+    equipment.currentKine = null;
+    await equipment.save();
+    await equipment.populate('currentKine', 'firstName lastName');
+
+    res.json({ message: 'Équipement libéré', data: equipment });
+  } catch (error) {
+    console.error('Release equipment error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   getEquipments,
   getEquipment,
   createEquipment,
   updateEquipment,
-  deleteEquipment
+  deleteEquipment,
+  useEquipment,
+  releaseEquipment
 };
