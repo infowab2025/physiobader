@@ -38,7 +38,7 @@ interface RegisterData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Configure axios defaults
-const API_URL = import.meta.env.VITE_API_URL || 'http://35.180.66.192:9000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://54.160.237.169:9000/api';
 console.log(API_URL);
 const getApiClient = () => {
   const instance = axios.create({
