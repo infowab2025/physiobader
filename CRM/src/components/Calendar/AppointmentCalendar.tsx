@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, ChangeEvent } from 'react';
 import { 
   Calendar as CalendarIcon, 
   ChevronLeft, 
@@ -13,6 +13,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppointment } from '../../contexts/AppointmentContext';
+import { normalizePhoneForApi } from '../../utils/phone';
 
 interface CalendarRoom {
   _id: string;
@@ -61,6 +62,13 @@ interface NewAppointmentData {
   equipment: string[];
 }
 
+interface NewPatientData {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+}
+
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const MONTHS = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -69,6 +77,7 @@ const MONTHS = [
 
 export const AppointmentCalendar: React.FC = () => {
   const { user, apiClient } = useAuth();
+  const isKine = user?.role === 'kine';
   const { refetchAppointments, triggerRefetch } = useAppointment();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
@@ -80,7 +89,7 @@ export const AppointmentCalendar: React.FC = () => {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [newAppointment, setNewAppointment] = useState<NewAppointmentData>({
     patient: '',
-    kine: '',
+    kine: isKine && user?._id ? user._id : '',
     service: '',
     date: '',
     time: '',
@@ -92,6 +101,25 @@ export const AppointmentCalendar: React.FC = () => {
   const [services, setServices] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
   const [equipmentOptions, setEquipmentOptions] = useState<any[]>([]);
+  const [showCreatePatientModal, setShowCreatePatientModal] = useState(false);
+  const [newPatient, setNewPatient] = useState<NewPatientData>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: ''
+  });
+
+  const resetNewAppointment = useCallback(() => {
+    setNewAppointment({
+      patient: '',
+      kine: isKine && user?._id ? user._id : '',
+      service: '',
+      date: '',
+      time: '',
+      room: '',
+      equipment: []
+    });
+  }, [isKine, user?._id]);
 
   useEffect(() => {
     fetchAppointments();
@@ -103,17 +131,32 @@ export const AppointmentCalendar: React.FC = () => {
     }
   }, [showCreateModal]);
 
+  useEffect(() => {
+    if (isKine && user?._id) {
+      setNewAppointment(prev => ({ ...prev, kine: user._id }));
+    }
+  }, [isKine, user?._id]);
+
   const fetchModalData = async () => {
     try {
-      const [patientsRes, kinesRes, servicesRes, roomsRes, equipmentRes] = await Promise.all([
-        apiClient.get('users?role=patient&limit=1000'),
-        apiClient.get('users/role/kines'),
+      const [patientsRes, servicesRes, roomsRes, equipmentRes, kinesRes] = await Promise.all([
+        isKine ? apiClient.get('users/my-patients') : apiClient.get('users?role=patient&limit=1000'),
         apiClient.get('services'),
         apiClient.get('rooms'),
-        apiClient.get('equipment')
+        apiClient.get('equipment'),
+        isKine ? Promise.resolve(null) : apiClient.get('users/role/kines')
       ]);
-      setPatients(patientsRes.data.users || []);
-      setKines(kinesRes.data.data || []);
+
+      const patientData = isKine
+        ? Array.isArray(patientsRes?.data) ? patientsRes.data : []
+        : patientsRes?.data?.users || [];
+      setPatients(patientData);
+
+      const kineData = isKine
+        ? (user ? [{ _id: user._id, firstName: user.firstName, lastName: user.lastName }] : [])
+        : (kinesRes?.data?.data || []);
+      setKines(kineData);
+
       setServices(servicesRes.data || []);
       setRooms(Array.isArray(roomsRes.data) ? roomsRes.data : []);
       setEquipmentOptions(equipmentRes.data?.data || []);
@@ -131,21 +174,15 @@ export const AppointmentCalendar: React.FC = () => {
   const handleCreateAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('appointments', {
+      const payload = {
         ...newAppointment,
+        kine: isKine && user?._id ? user._id : newAppointment.kine,
         equipment: newAppointment.equipment
-      });
+      };
+      await apiClient.post('appointments', payload);
       toast.success('Rendez-vous créé avec succès');
       setShowCreateModal(false);
-      setNewAppointment({
-        patient: '',
-        kine: '',
-        service: '',
-        date: '',
-        time: '',
-        room: '',
-        equipment: []
-      });
+      resetNewAppointment();
       triggerRefetch();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Erreur lors de la création du rendez-vous');
@@ -158,17 +195,31 @@ export const AppointmentCalendar: React.FC = () => {
 
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
-    const getValue = (key: string) => (formData.get(key) || '').toString();
-    const updatedData = {
+    const getValue = (key: string) => {
+      const value = formData.get(key);
+      return typeof value === 'string' ? value : '';
+    };
+
+    const equipmentSelection = formData.getAll('equipment').map(value => value.toString());
+    const updatedData: Record<string, any> = {
       patient: getValue('patient'),
-      kine: getValue('kine'),
       service: getValue('service'),
       date: getValue('date'),
       time: getValue('time'),
       status: getValue('status'),
       room: getValue('room'),
-      equipment: formData.getAll('equipment').map(value => value.toString())
+      equipment: equipmentSelection
     };
+
+    if (isKine) {
+      updatedData.kine = user?._id || selectedEvent.kine._id;
+    } else {
+      updatedData.kine = getValue('kine');
+    }
+
+    if (!updatedData.room) {
+      delete updatedData.room;
+    }
 
     try {
       await apiClient.put(`appointments/${selectedEvent._id}`, updatedData);
@@ -197,9 +248,47 @@ export const AppointmentCalendar: React.FC = () => {
     }
   };
 
-  const handleEquipmentSelection = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleEquipmentSelection = (e: ChangeEvent<HTMLSelectElement>) => {
     const selectedValues = Array.from(e.target.selectedOptions).map(option => option.value);
     setNewAppointment(prev => ({ ...prev, equipment: selectedValues }));
+  };
+
+  const resetNewPatient = () => {
+    setNewPatient({ firstName: '', lastName: '', email: '', phone: '' });
+  };
+
+  const handleCreatePatient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?._id) return;
+
+    try {
+      const payload: Record<string, any> = {
+        ...newPatient,
+        role: 'patient',
+        password: 'patient123',
+        assignedKine: user._id
+      };
+
+      const normalizedPhone = normalizePhoneForApi(newPatient.phone);
+      if (normalizedPhone) {
+        payload.phone = normalizedPhone;
+      } else {
+        delete payload.phone;
+      }
+
+      const response = await apiClient.post('auth/register', payload);
+      const createdId = response.data?.user?.id;
+
+      toast.success('Patient créé et assigné automatiquement');
+      setShowCreatePatientModal(false);
+      resetNewPatient();
+      await fetchModalData();
+      if (createdId) {
+        setNewAppointment(prev => ({ ...prev, patient: createdId }));
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Erreur lors de la création du patient");
+    }
   };
 
   const fetchAppointments = async () => {
@@ -657,33 +746,59 @@ export const AppointmentCalendar: React.FC = () => {
           <div className="bg-white rounded-lg p-6 w-full max-w-lg">
             <h2 className="text-lg font-semibold mb-4">Nouveau Rendez-vous</h2>
             <form onSubmit={handleCreateAppointment} className="space-y-4">
-              <select
-                value={newAppointment.patient}
-                onChange={(e) => setNewAppointment({ ...newAppointment, patient: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                required
-              >
-                <option value="">Sélectionner un patient</option>
-                {patients.map(patient => (
-                  <option key={patient._id} value={patient._id}>
-                    {patient.firstName} {patient.lastName}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium text-gray-700">Patient</label>
+                  {isKine && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreatePatientModal(true)}
+                      className="text-primary-600 text-sm hover:text-primary-800"
+                    >
+                      + Ajouter un patient
+                    </button>
+                  )}
+                </div>
+                <select
+                  value={newAppointment.patient}
+                  onChange={(e) => setNewAppointment({ ...newAppointment, patient: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner un patient</option>
+                  {patients.map(patient => (
+                    <option key={patient._id} value={patient._id}>
+                      {patient.firstName} {patient.lastName}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <select
-                value={newAppointment.kine}
-                onChange={(e) => setNewAppointment({ ...newAppointment, kine: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                required
-              >
-                <option value="">Sélectionner un kiné</option>
-                {kines.map(kine => (
-                  <option key={kine._id} value={kine._id}>
-                    {kine.firstName} {kine.lastName}
-                  </option>
-                ))}
-              </select>
+              {isKine ? (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Kinésithérapeute</label>
+                  <input
+                    type="text"
+                    value={`${user?.firstName || ''} ${user?.lastName || ''}`.trim()}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100"
+                    disabled
+                  />
+                </div>
+              ) : (
+                <select
+                  value={newAppointment.kine}
+                  onChange={(e) => setNewAppointment({ ...newAppointment, kine: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                >
+                  <option value="">Sélectionner un kiné</option>
+                  {kines.map(kine => (
+                    <option key={kine._id} value={kine._id}>
+                      {kine.firstName} {kine.lastName}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               <select
                 value={newAppointment.service}
@@ -717,6 +832,7 @@ export const AppointmentCalendar: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Matériel nécessaire</label>
                 <select
                   multiple
+                  name="equipment"
                   value={newAppointment.equipment}
                   onChange={handleEquipmentSelection}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 min-h-[100px]"
@@ -755,7 +871,78 @@ export const AppointmentCalendar: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetNewAppointment();
+                  }}
+                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition-colors"
+                >
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isKine && showCreatePatientModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-lg font-semibold mb-4">Ajouter un patient</h2>
+            <form onSubmit={handleCreatePatient} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  value={newPatient.firstName}
+                  onChange={(e) => setNewPatient(prev => ({ ...prev, firstName: e.target.value }))}
+                  placeholder="Prénom"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+                <input
+                  type="text"
+                  value={newPatient.lastName}
+                  onChange={(e) => setNewPatient(prev => ({ ...prev, lastName: e.target.value }))}
+                  placeholder="Nom"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  required
+                />
+              </div>
+
+              <input
+                type="email"
+                value={newPatient.email}
+                onChange={(e) => setNewPatient(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="Email"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                required
+              />
+
+              <input
+                type="tel"
+                value={newPatient.phone}
+                onChange={(e) => setNewPatient(prev => ({ ...prev, phone: e.target.value }))}
+                placeholder="Téléphone (facultatif)"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              />
+
+              <p className="text-xs text-gray-500">
+                Un mot de passe temporaire est créé automatiquement et pourra être mis à jour plus tard.
+              </p>
+
+              <div className="flex space-x-3 pt-2">
+                <button
+                  type="submit"
+                  className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600 transition-colors"
+                >
+                  Créer &amp; associer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreatePatientModal(false);
+                    resetNewPatient();
+                  }}
                   className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition-colors"
                 >
                   Annuler
@@ -788,19 +975,31 @@ export const AppointmentCalendar: React.FC = () => {
                   ))}
                 </select>
 
-                <select
-                  defaultValue={selectedEvent.kine._id}
-                  name="kine"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                  required
-                >
-                  <option value="">Sélectionner un kiné</option>
-                  {kines.map(k => (
-                    <option key={k._id} value={k._id}>
-                      {k.firstName} {k.lastName}
-                    </option>
-                  ))}
-                </select>
+                {isKine ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Kinésithérapeute</label>
+                    <input
+                      type="text"
+                      value={`${selectedEvent.kine.firstName} ${selectedEvent.kine.lastName}`}
+                      className="w-full px-3 py-2 border border-gray-200 bg-gray-100 rounded-lg"
+                      disabled
+                    />
+                  </div>
+                ) : (
+                  <select
+                    defaultValue={selectedEvent.kine._id}
+                    name="kine"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                    required
+                  >
+                    <option value="">Sélectionner un kiné</option>
+                    {kines.map(k => (
+                      <option key={k._id} value={k._id}>
+                        {k.firstName} {k.lastName}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <select
                   defaultValue={selectedEvent.service._id}

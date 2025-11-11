@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import {
@@ -46,23 +46,36 @@ export const KineSessionView: React.FC = () => {
   const { apiClient, user } = useAuth();
   const [completedAppointments, setCompletedAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState({
+    search: '',
+    date: '',
+    status: 'completed'
+  });
 
   useEffect(() => {
     if (user?._id) {
       fetchCompletedAppointments();
     }
-  }, [user, apiClient]);
+  }, [user?._id, filters.date, filters.status]);
 
   const fetchCompletedAppointments = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get('appointments', {
-        params: {
-          kine: user?._id,
-          status: 'completed',
-          limit: 1000 // Fetch all completed appointments for the kine
-        }
-      });
+      const params: Record<string, string> = {
+        kine: user?._id || '',
+        limit: '1000'
+      };
+
+      if (filters.status && filters.status !== 'all') {
+        params.status = filters.status;
+      }
+
+      if (filters.date) {
+        params.startDate = filters.date;
+        params.endDate = filters.date;
+      }
+
+      const response = await apiClient.get('appointments', { params });
       const appointmentsData = response.data.appointments || [];
 
       // For each completed appointment, fetch its payments
@@ -85,17 +98,68 @@ export const KineSessionView: React.FC = () => {
     }
   };
 
+  const filteredAppointments = useMemo(() => {
+    return completedAppointments.filter((appt) => {
+      const matchesSearch = filters.search
+        ? (`${appt.patient.firstName} ${appt.patient.lastName}`.toLowerCase().includes(filters.search.toLowerCase()) ||
+           appt.service.name.toLowerCase().includes(filters.search.toLowerCase()))
+        : true;
+      return matchesSearch;
+    });
+  }, [completedAppointments, filters.search]);
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-secondary-900">Mes Séances Terminées</h1>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold text-secondary-900">Mes Séances</h1>
+        <p className="text-sm text-secondary-600">Filtrez vos rendez-vous par date, patient ou statut.</p>
+      </div>
+
+      <div className="bg-white rounded-lg p-4 shadow-sm border border-gray-200">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Recherche</label>
+            <input
+              type="text"
+              value={filters.search}
+              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+              placeholder="Patient, service..."
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Date</label>
+            <input
+              type="date"
+              value={filters.date}
+              onChange={(e) => setFilters(prev => ({ ...prev, date: e.target.value }))}
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Statut</label>
+            <select
+              value={filters.status}
+              onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            >
+              <option value="completed">Terminé</option>
+              <option value="scheduled">Planifié</option>
+              <option value="cancelled">Annulé</option>
+              <option value="no_show">Absent</option>
+              <option value="all">Tous les statuts</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
       {loading ? (
         <div className="text-center py-8 text-gray-500">Chargement des séances...</div>
-      ) : completedAppointments.length === 0 ? (
+      ) : filteredAppointments.length === 0 ? (
         <div className="text-center py-8 text-gray-500">Aucune séance terminée trouvée.</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {completedAppointments.map((appt) => (
+          {filteredAppointments.map((appt) => (
             <div key={appt._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold text-secondary-900">

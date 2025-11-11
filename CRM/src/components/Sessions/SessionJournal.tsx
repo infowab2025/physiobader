@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   FileText, 
   Calendar, 
@@ -90,6 +90,12 @@ export const SessionJournal: React.FC = () => {
     patientId: ''
   });
 
+  const [viewFilters, setViewFilters] = useState({
+    search: '',
+    status: 'completed',
+    date: ''
+  });
+
   const [kines, setKines] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -124,6 +130,28 @@ export const SessionJournal: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const visibleSessions = useMemo(() => {
+    return sessions.filter((session) => {
+      const appointmentStatus = session.appointment?.status || 'scheduled';
+      const sessionDate = session.date ? new Date(session.date).toISOString().split('T')[0] : '';
+
+      const matchesStatus = viewFilters.status === 'all'
+        ? true
+        : appointmentStatus === viewFilters.status;
+
+      const matchesDate = viewFilters.date
+        ? sessionDate === viewFilters.date
+        : true;
+
+      const matchesSearch = viewFilters.search
+        ? (`${session.patient.firstName} ${session.patient.lastName}`.toLowerCase().includes(viewFilters.search.toLowerCase()) ||
+           `${session.kine.firstName} ${session.kine.lastName}`.toLowerCase().includes(viewFilters.search.toLowerCase()))
+        : true;
+
+      return matchesStatus && matchesDate && matchesSearch;
+    });
+  }, [sessions, viewFilters]);
 
   const fetchKines = async () => {
     try {
@@ -191,7 +219,7 @@ export const SessionJournal: React.FC = () => {
         'Notes traitement',
         'Notes générales'
       ],
-      ...sessions.map(session => [
+      ...visibleSessions.map(session => [
         new Date(session.date).toLocaleDateString('fr-FR'),
         session.startTime,
         session.endTime || '',
@@ -290,19 +318,47 @@ export const SessionJournal: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+      <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Recherche patient / kiné</label>
+            <div className="relative mt-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Nom ou prénom"
+                value={viewFilters.search}
+                onChange={(e) => setViewFilters({ ...viewFilters, search: e.target.value })}
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Date</label>
             <input
-              type="text"
-              placeholder="Rechercher..."
-              value={filters.search}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              type="date"
+              value={viewFilters.date}
+              onChange={(e) => setViewFilters({ ...viewFilters, date: e.target.value })}
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
             />
           </div>
+          <div>
+            <label className="text-xs font-medium text-secondary-500">Statut du rendez-vous</label>
+            <select
+              value={viewFilters.status}
+              onChange={(e) => setViewFilters({ ...viewFilters, status: e.target.value })}
+              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            >
+              <option value="completed">Terminé</option>
+              <option value="scheduled">Planifié</option>
+              <option value="cancelled">Annulé</option>
+              <option value="no_show">Absent</option>
+              <option value="all">Tous les statuts</option>
+            </select>
+          </div>
+        </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
           <select
             value={filters.attendance}
             onChange={(e) => setFilters({ ...filters, attendance: e.target.value })}
@@ -353,6 +409,15 @@ export const SessionJournal: React.FC = () => {
             onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           />
+
+          <div className="flex items-center">
+            <button
+              onClick={() => setViewFilters({ search: '', status: 'completed', date: '' })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-secondary-600 hover:border-secondary-300"
+            >
+              Réinitialiser filtres
+            </button>
+          </div>
         </div>
       </div>
 
@@ -395,14 +460,14 @@ export const SessionJournal: React.FC = () => {
                     Chargement...
                   </td>
                 </tr>
-              ) : sessions.length === 0 ? (
+              ) : visibleSessions.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
                     Aucune séance trouvée
                   </td>
                 </tr>
               ) : (
-                sessions.map((session) => (
+                visibleSessions.map((session) => (
                   <tr key={session._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
@@ -642,7 +707,7 @@ export const SessionJournal: React.FC = () => {
             <FileText className="w-8 h-8 text-primary-500 mr-3" />
             <div>
               <p className="text-sm font-medium text-secondary-600">Total Séances</p>
-              <p className="text-2xl font-bold text-secondary-900">{sessions.length}</p>
+              <p className="text-2xl font-bold text-secondary-900">{visibleSessions.length}</p>
             </div>
           </div>
         </div>
@@ -653,7 +718,7 @@ export const SessionJournal: React.FC = () => {
             <div>
               <p className="text-sm font-medium text-secondary-600">Revenus Total</p>
               <p className="text-2xl font-bold text-secondary-900">
-                {sessions.reduce((sum, s) => sum + s.appointment.finalAmount, 0).toFixed(2)}€
+                {visibleSessions.reduce((sum, s) => sum + s.appointment.finalAmount, 0).toFixed(2)}€
               </p>
             </div>
           </div>
@@ -665,8 +730,8 @@ export const SessionJournal: React.FC = () => {
             <div>
               <p className="text-sm font-medium text-secondary-600">Taux de Présence</p>
               <p className="text-2xl font-bold text-secondary-900">
-                {sessions.length > 0 
-                  ? ((sessions.filter(s => s.attendance === 'present').length / sessions.length) * 100).toFixed(1)
+                {visibleSessions.length > 0 
+                  ? ((visibleSessions.filter(s => s.attendance === 'present').length / visibleSessions.length) * 100).toFixed(1)
                   : 0}%
               </p>
             </div>
@@ -679,9 +744,9 @@ export const SessionJournal: React.FC = () => {
             <div>
               <p className="text-sm font-medium text-secondary-600">Satisfaction Moyenne</p>
               <p className="text-2xl font-bold text-secondary-900">
-                {sessions.filter(s => s.patientSatisfaction).length > 0
-                  ? (sessions.reduce((sum, s) => sum + (s.patientSatisfaction || 0), 0) / 
-                     sessions.filter(s => s.patientSatisfaction).length).toFixed(1)
+                {visibleSessions.filter(s => s.patientSatisfaction).length > 0
+                  ? (visibleSessions.reduce((sum, s) => sum + (s.patientSatisfaction || 0), 0) / 
+                     visibleSessions.filter(s => s.patientSatisfaction).length).toFixed(1)
                   : 'N/A'}
               </p>
             </div>
