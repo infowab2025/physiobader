@@ -38,6 +38,7 @@ interface Patient {
 }
 
 export const KinePatientList: React.FC = () => {
+  const { user } = useAuth();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -126,6 +127,10 @@ export const KinePatientList: React.FC = () => {
   const handleScheduleAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPatientForAppointment) return;
+    if (!user?._id) {
+      toast.error('Utilisateur non identifié. Veuillez vous reconnecter.');
+      return;
+    }
 
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
@@ -134,7 +139,7 @@ export const KinePatientList: React.FC = () => {
     try {
       const appointmentData = {
         patient: selectedPatientForAppointment._id,
-        kine: user?._id, // Assuming the logged-in user is the kine
+        kine: user._id,
         service: data.service,
         room: data.room,
         date: data.date,
