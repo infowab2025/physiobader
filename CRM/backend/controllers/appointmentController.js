@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Service = require('../models/Service');
 const Room = require('../models/Room');
 const Equipment = require('../models/Equipment');
+const KineUnavailability = require('../models/KineUnavailability');
 const Notification = require('../models/Notification');
 const {
   queueConfirmationNotification,
@@ -11,6 +12,28 @@ const {
   refreshAppointmentSummary,
   getNotificationSummaryForAppointments
 } = require('../services/outboundNotificationService');
+
+const minutesToMs = (minutes = 0) => Number(minutes) * 60 * 1000;
+
+const buildDateTime = (dateValue, timeValue) => {
+  if (!dateValue || !timeValue) return null;
+  const datePart = new Date(dateValue);
+  if (Number.isNaN(datePart.getTime())) return null;
+  const [hours, minutes] = String(timeValue).split(':').map(Number);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  const start = new Date(datePart);
+  start.setHours(hours, minutes, 0, 0);
+  return start;
+};
+
+const ensureKineAvailability = async ({ kineId, startDate, endDate }) => {
+  if (!kineId || !startDate || !endDate) return null;
+  return KineUnavailability.findOne({
+    kine: kineId,
+    start: { $lt: endDate },
+    end: { $gt: startDate }
+  });
+};
 
 // @desc    Get appointments
 // @route   GET /api/appointments
@@ -140,6 +163,23 @@ const createAppointment = async (req, res) => {
       return res.status(400).json({ message: 'Time slot already booked' });
     }
 
+    const appointmentStart = buildDateTime(date, time);
+    if (!appointmentStart) {
+      return res.status(400).json({ message: 'Date ou heure du rendez-vous invalide.' });
+    }
+    const serviceDuration = serviceDoc.duration || 60;
+    const appointmentEnd = new Date(appointmentStart.getTime() + minutesToMs(serviceDuration));
+
+    const overlappingUnavailability = await ensureKineAvailability({
+      kineId: kine,
+      startDate: appointmentStart,
+      endDate: appointmentEnd
+    });
+
+    if (overlappingUnavailability) {
+      return res.status(409).json({ message: 'Ce kinésithérapeute est indisponible sur ce créneau.' });
+    }
+
     const appointment = new Appointment({
       patient,
       kine,
@@ -217,6 +257,39 @@ const updateAppointment = async (req, res) => {
       if (!roomExists) {
         return res.status(400).json({ message: 'Invalid room' });
       }
+    }
+
+    const updatedKineId = req.body.kine || appointment.kine;
+    const updatedServiceId = req.body.service || appointment.service;
+    const updatedDate = req.body.date ? new Date(req.body.date) : appointment.date;
+    const updatedTime = req.body.time || appointment.time;
+
+    const [updatedServiceDoc, updatedKineDoc] = await Promise.all([
+      Service.findById(updatedServiceId),
+      User.findById(updatedKineId)
+    ]);
+
+    if (!updatedServiceDoc) {
+      return res.status(400).json({ message: 'Invalid service' });
+    }
+    if (!updatedKineDoc || updatedKineDoc.role !== 'kine') {
+      return res.status(400).json({ message: 'Invalid kinesiotherapist' });
+    }
+
+    const updatedStart = buildDateTime(updatedDate, updatedTime);
+    if (!updatedStart) {
+      return res.status(400).json({ message: 'Date ou heure du rendez-vous invalide.' });
+    }
+    const updatedEnd = new Date(updatedStart.getTime() + minutesToMs(updatedServiceDoc.duration || 60));
+
+    const overlappingUnavailability = await ensureKineAvailability({
+      kineId: updatedKineId,
+      startDate: updatedStart,
+      endDate: updatedEnd
+    });
+
+    if (overlappingUnavailability && overlappingUnavailability.kine.toString() === updatedKineId.toString()) {
+      return res.status(409).json({ message: 'Ce kinésithérapeute est indisponible sur ce créneau.' });
     }
 
     if (req.body.equipment !== undefined) {

@@ -5,7 +5,10 @@ const {
   getKine,
   createKine,
   updateKine,
-  deleteKine
+  deleteKine,
+  createKineUnavailability,
+  getKineUnavailability,
+  deleteKineUnavailability
 } = require('../controllers/kineController');
 
 const router = express.Router();
@@ -34,5 +37,12 @@ router.route('/:id')
     body('commissionRate').optional().isFloat({ min: 0, max: 100 }).withMessage('Commission rate must be between 0 and 100'),
   ], updateKine)
   .delete(auth, authorize('admin'), deleteKine);
+
+router.route('/unavailability')
+  .get(auth, authorize('kine', 'admin'), getKineUnavailability)
+  .post(auth, authorize('kine', 'admin'), createKineUnavailability);
+
+router.route('/unavailability/:id')
+  .delete(auth, authorize('kine', 'admin'), deleteKineUnavailability);
 
 module.exports = router;
