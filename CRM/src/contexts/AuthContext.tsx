@@ -5,6 +5,7 @@ import { normalizePhoneForApi } from '../utils/phone';
 
 interface User {
   id: string;
+  _id?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -36,6 +37,20 @@ interface RegisterData {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const normalizeUser = (rawUser: Partial<User> & Record<string, any>): User => {
+  if (!rawUser) {
+    throw new Error('Invalid user payload received');
+  }
+
+  const normalizedId = rawUser._id || rawUser.id;
+
+  return {
+    ...rawUser,
+    _id: normalizedId,
+    id: normalizedId || rawUser.email || ''
+  } as User;
+};
 
 const resolveDefaultApiUrl = () => {
   if (import.meta.env.VITE_API_URL) {
@@ -149,7 +164,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const response = await apiClient.get('/auth/me');
           console.log('✅ AuthContext: Token valid for', response.data.user.email);
-          setUser(response.data.user);
+          const normalizedUser = normalizeUser(response.data.user);
+          setUser(normalizedUser);
           setToken(storedToken);
         } catch (error: any) {
           console.error('❌ AuthContext: Token check failed', error);
@@ -177,7 +193,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.log('✅ AuthContext: Login successful for', userData.email, 'with role', userData.role);
       localStorage.setItem('token', newToken);
       setToken(newToken);
-      setUser(userData);
+      const normalizedUser = normalizeUser(userData);
+      setUser(normalizedUser);
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
@@ -212,7 +229,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.log('✅ AuthContext: Register successful for', newUser.email, 'with role', newUser.role);
       localStorage.setItem('token', newToken);
       setToken(newToken);
-      setUser(newUser);
+      const normalizedUser = normalizeUser(newUser);
+      setUser(normalizedUser);
       
       toast.success(`Compte créé avec succès ! Bienvenue ${newUser.firstName} !`);
     } catch (error: any) {

@@ -51,17 +51,57 @@ export const PatientProfilePage: React.FC = () => {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const profileSummary = useMemo(() => ({
-    fullName: `${profileForm.firstName || ''} ${profileForm.lastName || ''}`.trim() || 'Patient',
-    email: profileForm.email || user?.email || '—',
-    phone: profileForm.phone || '—',
-    addressLine: profileForm.address
-      ? `${profileForm.address}${profileForm.city ? `, ${profileForm.city}` : ''}${profileForm.country ? ` (${profileForm.country})` : ''}`
-      : 'Adresse non renseignée',
-    emergencyContact: profileForm.emergencyContactName
-      ? `${profileForm.emergencyContactName} (${profileForm.emergencyContactPhone || '—'})`
-      : 'Aucun contact d’urgence',
-  }), [profileForm, user?.email]);
+  const profileSummary = useMemo(() => {
+    const birthDateLabel = profileForm.birthDate
+      ? new Date(profileForm.birthDate).toLocaleDateString('fr-FR', {
+          day: '2-digit',
+          month: 'long',
+          year: 'numeric',
+        })
+      : 'Non renseignée';
+
+    const addressLine = profileForm.address
+      ? `${profileForm.address}${profileForm.city ? `, ${profileForm.city}` : ''}${
+          profileForm.country ? ` (${profileForm.country})` : ''
+        }`
+      : 'Adresse non renseignée';
+
+    const emergencyName = profileForm.emergencyContactName || 'Non renseigné';
+    const emergencyPhone = profileForm.emergencyContactPhone || '—';
+    const emergencyRelationship = profileForm.emergencyContactRelationship || 'Non renseigné';
+
+    return {
+      fullName: `${profileForm.firstName || ''} ${profileForm.lastName || ''}`.trim() || 'Patient',
+      email: profileForm.email || user?.email || '—',
+      phone: profileForm.phone || '—',
+      addressLine,
+      birthDate: birthDateLabel,
+      city: profileForm.city || 'Non renseignée',
+      country: profileForm.country || 'Non renseigné',
+      emergencyContact:
+        emergencyName !== 'Non renseigné' ? `${emergencyName} (${emergencyPhone})` : 'Aucun contact d’urgence',
+      emergencyContactName: emergencyName,
+      emergencyContactPhone: emergencyPhone,
+      emergencyContactRelationship: emergencyRelationship,
+    };
+  }, [profileForm, user?.email]);
+
+  const detailedFields = useMemo(
+    () => [
+      { label: 'Prénom', value: profileForm.firstName || 'Non renseigné' },
+      { label: 'Nom', value: profileForm.lastName || 'Non renseigné' },
+      { label: 'Email', value: profileSummary.email },
+      { label: 'Téléphone', value: profileSummary.phone },
+      { label: 'Date de naissance', value: profileSummary.birthDate },
+      { label: 'Adresse', value: profileForm.address || 'Non renseignée' },
+      { label: 'Ville', value: profileSummary.city },
+      { label: 'Pays', value: profileSummary.country },
+      { label: "Contact d’urgence", value: profileSummary.emergencyContactName },
+      { label: "Téléphone d’urgence", value: profileSummary.emergencyContactPhone },
+      { label: "Relation d’urgence", value: profileSummary.emergencyContactRelationship },
+    ],
+    [profileForm, profileSummary]
+  );
 
   const refreshProfile = async () => {
     if (!user?.id) return;
@@ -191,6 +231,7 @@ export const PatientProfilePage: React.FC = () => {
             <div>
               <p className="text-lg font-semibold text-secondary-900">{profileSummary.fullName}</p>
               <p className="text-sm text-secondary-500">Patient PhysioBader</p>
+              {user?.id && <p className="text-xs text-secondary-400">ID patient : {user.id}</p>}
             </div>
           </div>
           <div className="space-y-3 text-sm text-secondary-600">
@@ -209,6 +250,20 @@ export const PatientProfilePage: React.FC = () => {
             <div className="flex items-start gap-3">
               <ShieldCheck className="w-4 h-4 text-secondary-400 mt-1" />
               <span>Contact d’urgence : {profileSummary.emergencyContact}</span>
+            </div>
+            <div className="pt-3 border-t border-gray-100">
+              <p className="text-xs uppercase tracking-widest font-semibold text-secondary-500">Coordonnées complètes</p>
+              <div className="mt-3 grid grid-cols-1 gap-2">
+                {detailedFields.map((field) => (
+                  <div
+                    key={field.label}
+                    className="rounded-xl border border-gray-100 bg-secondary-50 px-3 py-2"
+                  >
+                    <p className="text-xs uppercase tracking-wide text-secondary-500">{field.label}</p>
+                    <p className="text-sm font-medium text-secondary-900 break-words">{field.value}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </article>

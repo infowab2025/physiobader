@@ -1,21 +1,22 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+// vite.config.js
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  base: '/',
-  optimizeDeps: {
-    exclude: ['lucide-react'],
-  },
   server: {
-    host: '0.0.0.0',
+    host: "0.0.0.0", // permet l’accès externe (depuis 54.160.237.169)
     port: 5173,
-    // SUPPRIMER la section proxy en production
-    // Le proxy ne fonctionne qu'en développement
+    open: false,
+    strictPort: true,
   },
-  // AJOUTER pour build
+  optimizeDeps: {
+    esbuildOptions: {
+      target: "esnext", // plus rapide à compiler
+    },
+  },
   build: {
-    outDir: 'dist',
-    sourcemap: false
-  }
+    target: "esnext",
+    minify: "esbuild",
+  },
 });
