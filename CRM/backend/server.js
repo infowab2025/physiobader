@@ -49,16 +49,13 @@ if (process.env.NODE_ENV !== 'production') {
   }));
 }
 
-// CORS configuration
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : [];
+
+// CORS configuration kept lightweight for dev, restrictive for prod
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:9000',
-    'http://127.0.0.1:5173',
-    'http://54.160.237.169:9000',
-    'http://54.160.237.169',
-    'http://54.160.237.169:5173' // ← AJOUTER CETTE LIGNE
-  ],
+  origin: process.env.NODE_ENV === 'development' || !allowedOrigins.length ? true : allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
