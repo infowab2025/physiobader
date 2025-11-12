@@ -26,9 +26,25 @@ const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
-const USE_IN_MEMORY_DB = process.env.USE_IN_MEMORY_DB === 'true';
-const SHOULD_SEED_DATABASE = process.env.SEED_DATABASE === 'true';
-const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA !== 'false';
+const parseBoolean = (value, defaultValue = false) => {
+  if (value === undefined || value === null || value === '') {
+    return defaultValue;
+  }
+  const normalized = String(value).trim().toLowerCase();
+  if (['true', '1', 'yes', 'y', 'on'].includes(normalized)) {
+    return true;
+  }
+  if (['false', '0', 'no', 'n', 'off'].includes(normalized)) {
+    return false;
+  }
+  return defaultValue;
+};
+
+const USE_IN_MEMORY_DB = parseBoolean(process.env.USE_IN_MEMORY_DB);
+const SHOULD_SEED_DATABASE = parseBoolean(process.env.SEED_DATABASE);
+const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA === undefined
+  ? true
+  : parseBoolean(process.env.ENSURE_BASELINE_DATA, true);
 if (!SHOULD_SEED_DATABASE) {
   console.log('ℹ️  Database seeding disabled (SEED_DATABASE=false). Set to true temporarily if you need demo data.');
 }
@@ -142,10 +158,11 @@ const logSeed = (message, extra = '') => {
   }
 };
 
-async function seedInitialData() {
-  if (!SHOULD_SEED_DATABASE) {
+async function seedInitialData(options = {}) {
+  const { force = false } = options;
+  if (!SHOULD_SEED_DATABASE && !force) {
     console.log('ℹ️  Database seeding disabled (SEED_DATABASE != true)');
-    return;
+    return { status: 'skipped', reason: 'disabled' };
   }
 
   try {
@@ -156,12 +173,25 @@ async function seedInitialData() {
     const SiteSettings = require('./models/SiteSettings');
     const SiteContent = require('./models/SiteContent');
     const PublicService = require('./models/PublicService');
-    
-    // Check if data already exists
-    const existingUsers = await User.countDocuments();
-    if (existingUsers > 0) {
-      console.log('📊 Database already seeded');
-      return;
+
+    if (force) {
+      console.log('⚠️  Force seeding enabled -> clearing demo collections');
+      await Promise.all([
+        User.deleteMany({}),
+        Service.deleteMany({}),
+        Equipment.deleteMany({}),
+        Room.deleteMany({}),
+        SiteSettings.deleteMany({}),
+        SiteContent.deleteMany({}),
+        PublicService.deleteMany({})
+      ]);
+    } else {
+      // Check if data already exists
+      const existingUsers = await User.countDocuments();
+      if (existingUsers > 0) {
+        console.log('📊 Database already seeded');
+        return { status: 'skipped', reason: 'already_seeded' };
+      }
     }
     
     logSeed('Starting initial data creation');
@@ -517,16 +547,19 @@ async function seedInitialData() {
     console.log('👨‍⚕️ Kiné: ahmed@kinecare.com / kine123');
     console.log('🙋 Patient: fatima@example.com / patient123');
     console.log('🌐 Site content and services created');
-    
+
+    return { status: 'seeded' };
   } catch (error) {
     console.error('❌ Seeding error:', error.message);
+    return { status: 'error', message: error.message };
   }
 }
 
-async function ensureBaselineData() {
-  if (!ENSURE_BASELINE_DATA) {
+async function ensureBaselineData(options = {}) {
+  const { force = false } = options;
+  if (!ENSURE_BASELINE_DATA && !force) {
     console.log('ℹ️  Baseline data check disabled (ENSURE_BASELINE_DATA=false)');
-    return;
+    return { status: 'skipped', reason: 'disabled' };
   }
 
   try {
@@ -755,8 +788,10 @@ async function ensureBaselineData() {
     const totalRooms = await Room.countDocuments();
     console.log(`📊 Baseline check complete => users: ${totalUsers}, services: ${totalServices}, equipment: ${totalEquipment}, rooms: ${totalRooms}`);
     console.log(`👤 Admin login: ${(process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com')} / ${(process.env.DEFAULT_ADMIN_PASSWORD || 'admin123')}`);
+    return { status: 'ensured' };
   } catch (error) {
     console.error('❌ Baseline data verification failed:', error.message || error);
+    return { status: 'error', message: error.message || String(error) };
   }
 }
 
@@ -809,6 +844,25 @@ app.get('/api/test', (req, res) => {
     jwt_configured: !!process.env.JWT_SECRET
   });
 });
+
+if (process.env.NODE_ENV !== 'production') {
+  app.post('/api/dev/seed', async (req, res) => {
+    try {
+      const { force = false, seed = true, baseline = true } = req.body || {};
+      const seedResult = seed ? await seedInitialData({ force }) : { status: 'skipped', reason: 'seed_disabled' };
+      const baselineResult = baseline ? await ensureBaselineData({ force }) : { status: 'skipped', reason: 'baseline_disabled' };
+
+      res.json({
+        message: 'Seeding pipeline executed',
+        seed: seedResult,
+        baseline: baselineResult
+      });
+    } catch (error) {
+      console.error('❌ Manual seed error:', error.message || error);
+      res.status(500).json({ message: error.message || 'Manual seeding failed' });
+    }
+  });
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {

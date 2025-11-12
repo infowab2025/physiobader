@@ -58,9 +58,14 @@ const resolveDefaultApiUrl = () => {
   }
 
   if (typeof window !== 'undefined') {
-    const { hostname } = window.location;
+    const { hostname, protocol } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       return 'http://localhost:9000/api';
+    }
+
+    if (hostname) {
+      const scheme = protocol === 'https:' ? 'https' : 'http';
+      return `${scheme}://${hostname}:9000/api`;
     }
   }
 
