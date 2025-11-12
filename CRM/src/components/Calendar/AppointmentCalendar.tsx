@@ -108,6 +108,9 @@ export const AppointmentCalendar: React.FC = () => {
     email: '',
     phone: ''
   });
+  const [modalDataLoading, setModalDataLoading] = useState(false);
+  const [modalDataLoaded, setModalDataLoaded] = useState(false);
+  const [modalDataError, setModalDataError] = useState('');
 
   const resetNewAppointment = useCallback(() => {
     setNewAppointment({
@@ -139,6 +142,9 @@ export const AppointmentCalendar: React.FC = () => {
 
   const fetchModalData = async () => {
     try {
+      setModalDataLoading(true);
+      setModalDataError('');
+      setModalDataLoaded(false);
       const [patientsRes, servicesRes, roomsRes, equipmentRes, kinesRes] = await Promise.all([
         isKine ? apiClient.get('users/my-patients') : apiClient.get('users?role=patient&limit=1000'),
         apiClient.get('services'),
@@ -147,21 +153,45 @@ export const AppointmentCalendar: React.FC = () => {
         isKine ? Promise.resolve(null) : apiClient.get('users/role/kines')
       ]);
 
-      const patientData = isKine
-        ? Array.isArray(patientsRes?.data) ? patientsRes.data : []
-        : patientsRes?.data?.users || [];
-      setPatients(patientData);
+      const patientDataRaw = isKine
+        ? (Array.isArray(patientsRes?.data) ? patientsRes.data : [])
+        : (patientsRes?.data?.users || []);
+
+      const enhancedPatients = [...patientDataRaw];
+      if (selectedEvent?.patient && !enhancedPatients.some((p) => p._id === selectedEvent.patient._id)) {
+        enhancedPatients.push(selectedEvent.patient);
+      }
+      setPatients(enhancedPatients);
 
       const kineData = isKine
         ? (user ? [{ _id: user._id, firstName: user.firstName, lastName: user.lastName }] : [])
         : (kinesRes?.data?.data || []);
       setKines(kineData);
 
-      setServices(servicesRes.data || []);
-      setRooms(Array.isArray(roomsRes.data) ? roomsRes.data : []);
-      setEquipmentOptions(equipmentRes.data?.data || []);
+      const serviceList = servicesRes.data || [];
+      setServices(serviceList);
+
+      const roomsList = Array.isArray(roomsRes.data) ? roomsRes.data : (roomsRes.data?.rooms || []);
+      if (selectedEvent?.room && !roomsList.some((room: any) => room._id === selectedEvent.room?._id)) {
+        roomsList.push(selectedEvent.room);
+      }
+      setRooms(roomsList);
+
+      const equipmentList = equipmentRes.data?.data || equipmentRes.data || [];
+      const mergedEquipment = [...equipmentList];
+      selectedEvent?.equipment?.forEach((item) => {
+        if (!mergedEquipment.some((eq: any) => eq._id === item._id)) {
+          mergedEquipment.push(item);
+        }
+      });
+      setEquipmentOptions(mergedEquipment);
+      setModalDataLoaded(true);
     } catch (error) {
+      console.error('Modal data load error', error);
+      setModalDataError("Erreur lors du chargement des données du formulaire.");
       toast.error("Erreur lors du chargement des données du formulaire.");
+    } finally {
+      setModalDataLoading(false);
     }
   };
 
@@ -744,7 +774,14 @@ export const AppointmentCalendar: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-lg">
             <h2 className="text-lg font-semibold mb-4">Nouveau Rendez-vous</h2>
-            <form onSubmit={handleCreateAppointment} className="space-y-4">
+            {modalDataLoading && !modalDataLoaded ? (
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-pulse text-lg text-secondary-600">Chargement...</div>
+              </div>
+            ) : modalDataError ? (
+              <div className="text-center text-red-600 py-10">{modalDataError}</div>
+            ) : (
+              <form onSubmit={handleCreateAppointment} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-sm font-medium text-gray-700">Patient</label>
@@ -880,6 +917,7 @@ export const AppointmentCalendar: React.FC = () => {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
@@ -957,7 +995,13 @@ export const AppointmentCalendar: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-lg">
             <h2 className="text-lg font-semibold mb-4">Modifier le Rendez-vous</h2>
-            {patients.length > 0 && kines.length > 0 && services.length > 0 ? (
+            {modalDataLoading ? (
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-pulse text-lg text-secondary-600">Chargement...</div>
+              </div>
+            ) : modalDataError ? (
+              <div className="text-center text-red-600 py-10">{modalDataError}</div>
+            ) : (
               <form onSubmit={handleUpdateAppointment} className="space-y-4">
                 {/* Form fields similar to create modal, but pre-filled */}
                 <select
@@ -1021,9 +1065,9 @@ export const AppointmentCalendar: React.FC = () => {
                   required
                 >
                   <option value="">Sélectionner une salle</option>
-                  {rooms.map(room => (
+                  {rooms.map((room: any) => (
                     <option key={room._id} value={room._id}>
-                      {room.name} ({room.number})
+                      {room.name} {room.number ? `(${room.number})` : ''}
                     </option>
                   ))}
                 </select>
@@ -1101,10 +1145,6 @@ export const AppointmentCalendar: React.FC = () => {
                     </button>
                 </div>
               </form>
-            ) : (
-              <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-lg text-secondary-600">Chargement...</div>
-              </div>
             )}
           </div>
         </div>
