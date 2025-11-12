@@ -50,7 +50,12 @@ const auth = async (req, res, next) => {
 };
 
 const authorize = (...roles) => {
-  const normalizedRoles = roles.map((role) => role.toLowerCase());
+  const normalizedRoles = roles.map((role) => {
+    if (typeof role === 'string') {
+      return role.toLowerCase();
+    }
+    return String(role || '').toLowerCase();
+  });
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ message: 'Authentication required' });

@@ -198,19 +198,25 @@ export const PatientManagement: React.FC = () => {
       const phone = normalizePhoneForApi(data.phone as string | undefined);
       const birthDate = data.birthDate && data.birthDate.trim() !== '' ? data.birthDate : undefined;
       const nombreDeSeance = data.nombreDeSeance ? Number(data.nombreDeSeance) : 0;
+      const password = data.password?.toString().trim();
       delete data.nombreDeSeance;
       delete data.assignedKine;
       delete data.birthDate;
+      delete data.password;
       if (phone) {
         data.phone = phone;
       } else {
         delete data.phone;
       }
+      if (!password || password.length < 8) {
+        toast.error('Le mot de passe doit contenir au moins 8 caractères.');
+        return;
+      }
       try {
         await apiClient.post('auth/register', {
           ...data,
           role: 'patient',
-          password: 'password123',
+          password,
           pathologies: editingPatientPathologies,
           assignedKine,
           nombreDeSeance,
@@ -218,6 +224,7 @@ export const PatientManagement: React.FC = () => {
           preferredServices: selectedServiceIds
         });
         toast.success('Patient créé avec succès');
+        form.reset();
         setShowCreateModal(false);
         setSelectedServiceIds([]);
         setEditingPatientPathologies([]);
@@ -448,6 +455,19 @@ export const PatientManagement: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
                 <input type="email" defaultValue={editingPatient?.email} name="email" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
               </div>
+              {!editingPatient && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe (min. 8 caractères)</label>
+                  <input
+                    type="password"
+                    name="password"
+                    minLength={8}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    placeholder="Définir le mot de passe du patient"
+                    required
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
