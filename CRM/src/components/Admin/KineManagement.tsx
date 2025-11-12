@@ -109,12 +109,15 @@ export const KineManagement: React.FC = () => {
     }
     data.commissionRate = data.commissionRate ? String(Number(data.commissionRate)) : '';
     const isAvailable = formData.get('isAvailable') === 'on';
+    const newPassword = data.newPassword?.trim();
+    delete data.newPassword;
 
     try {
       const response = await apiClient.put<ApiResponse<Kine>>(`kines/${editingKine._id}`, {
         ...data,
         commissionRate: data.commissionRate === '' ? undefined : Number(data.commissionRate),
-        isAvailable
+        isAvailable,
+        ...(newPassword ? { password: newPassword } : {}),
       });
       if (response.data.success) {
         toast.success('Kinésithérapeute mis à jour avec succès');
@@ -260,6 +263,18 @@ export const KineManagement: React.FC = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
                   <input type="password" name="password" className="w-full px-3 py-2 border border-gray-300 rounded-lg" required />
+                </div>
+              )}
+              {editingKine && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nouveau mot de passe (optionnel)</label>
+                  <input
+                    type="password"
+                    name="newPassword"
+                    minLength={8}
+                    placeholder="Saisir pour réinitialiser"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
                 </div>
               )}
               <div>

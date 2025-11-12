@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Trophy, TrendingUp, Users, Activity, Plus, Trash2, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface PatientProgressItem {
   id: string;
@@ -35,9 +36,12 @@ const sampleData: PatientProgressItem[] = [
 const generateId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2, 10));
 
 export const KineProgressPage: React.FC = () => {
+  const { apiClient } = useAuth();
   const [rows, setRows] = useState<PatientProgressItem[]>(sampleData);
-  const [newRow, setNewRow] = useState({ patientName: '', targetPercentage: '', currentPercentage: '', notes: '' });
+  const [newRow, setNewRow] = useState({ patientId: '', targetPercentage: '', currentPercentage: '', notes: '' });
   const [saving, setSaving] = useState(false);
+  const [patients, setPatients] = useState<Array<{ id: string; name: string }>>([]);
+  const [loadingPatients, setLoadingPatients] = useState(true);
 
   const summary = useMemo(() => {
     if (!rows.length) {
@@ -51,10 +55,36 @@ export const KineProgressPage: React.FC = () => {
     };
   }, [rows]);
 
+  useEffect(() => {
+    let mounted = true;
+    const fetchPatients = async () => {
+      try {
+        setLoadingPatients(true);
+        const response = await apiClient.get('/users/my-patients');
+        const list = Array.isArray(response.data) ? response.data : response.data?.patients || [];
+        if (!mounted) return;
+        const mapped = list.map((patient: any) => ({
+          id: patient._id || patient.id,
+          name: `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || patient.email || 'Patient',
+        }));
+        setPatients(mapped);
+      } catch (error) {
+        toast.error('Impossible de charger vos patients.');
+        setPatients([]);
+      } finally {
+        if (mounted) setLoadingPatients(false);
+      }
+    };
+    fetchPatients();
+    return () => {
+      mounted = false;
+    };
+  }, [apiClient]);
+
   const handleAddRow = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!newRow.patientName.trim()) {
-      toast.error('Saisissez le nom du patient.');
+    if (!newRow.patientId) {
+      toast.error('Sélectionnez un patient.');
       return;
     }
     const current = Number(newRow.currentPercentage);
@@ -72,14 +102,14 @@ export const KineProgressPage: React.FC = () => {
       const note = newRow.notes.trim() || undefined;
       const entry: PatientProgressItem = {
         id: generateId(),
-        patientName: newRow.patientName.trim(),
+        patientName: patients.find((patient) => patient.id === newRow.patientId)?.name || 'Patient',
         currentPercentage: current,
         targetPercentage: target,
         lastSession: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }),
         notes: note,
       };
       setRows((prev) => [entry, ...prev]);
-      setNewRow({ patientName: '', targetPercentage: '', currentPercentage: '', notes: '' });
+      setNewRow({ patientId: '', targetPercentage: '', currentPercentage: '', notes: '' });
       toast.success('Progression ajoutée');
     } finally {
       setSaving(false);
@@ -129,14 +159,22 @@ export const KineProgressPage: React.FC = () => {
         <form onSubmit={handleAddRow} className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div className="md:col-span-2">
             <label className="text-sm font-medium text-secondary-700">Patient</label>
-            <input
-              type="text"
+            <select
               className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
-              placeholder="Nom complet"
-              value={newRow.patientName}
-              onChange={(event) => setNewRow((prev) => ({ ...prev, patientName: event.target.value }))}
+              value={newRow.patientId}
+              onChange={(event) => setNewRow((prev) => ({ ...prev, patientId: event.target.value }))}
+              disabled={loadingPatients || patients.length === 0}
               required
-            />
+            >
+              <option value="">
+                {loadingPatients ? 'Chargement…' : patients.length === 0 ? 'Aucun patient assigné' : 'Sélectionner un patient'}
+              </option>
+              {patients.map((patient) => (
+                <option key={patient.id} value={patient.id}>
+                  {patient.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="text-sm font-medium text-secondary-700">Progression actuelle (%)</label>
@@ -182,6 +220,38 @@ export const KineProgressPage: React.FC = () => {
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-secondary-500">Patients assignés</p>
+            <h2 className="text-lg font-semibold text-secondary-900">
+              {loadingPatients ? 'Chargement…' : `${patients.length} patient(s)`}
+            </h2>
+          </div>
+        </div>
+        {loadingPatients ? (
+          <div className="flex items-center gap-2 text-secondary-500 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" /> Chargement des patients…
+          </div>
+        ) : patients.length === 0 ? (
+          <p className="text-sm text-secondary-500">Aucun patient ne vous est assigné pour le moment.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {patients.map((patient) => (
+              <div key={patient.id} className="flex items-center gap-3 border border-gray-100 rounded-xl p-3 bg-gray-50">
+                <div className="p-2 rounded-full bg-primary-100">
+                  <Users className="w-4 h-4 text-primary-600" />
+                </div>
+                <div>
+                  <p className="font-semibold text-secondary-900">{patient.name}</p>
+                  <p className="text-xs text-secondary-500">ID : {patient.id.slice(-6)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-3">

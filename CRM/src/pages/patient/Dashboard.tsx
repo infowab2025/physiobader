@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Bell
 } from 'lucide-react';
+import { PatientProfilePage } from '../../components/Patient/PatientProfilePage';
 
 const PatientDashboardHome: React.FC = () => {
   const stats = [
@@ -308,7 +309,7 @@ export const PatientDashboard: React.FC = () => {
   return (
     <Routes>
       <Route index element={<PatientDashboardHome />} />
-      <Route path="profile" element={<div>Ma fiche patient</div>} />
+      <Route path="profile" element={<PatientProfilePage />} />
       <Route path="appointments" element={<div>Mes rendez-vous</div>} />
       <Route path="progress" element={<div>Ma progression</div>} />
       <Route path="documents" element={<div>Mes documents</div>} />

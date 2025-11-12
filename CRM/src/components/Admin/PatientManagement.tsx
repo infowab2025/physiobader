@@ -244,6 +244,8 @@ export const PatientManagement: React.FC = () => {
       const phone = normalizePhoneForApi(data.phone as string | undefined);
       const birthDate = data.birthDate && data.birthDate.trim() !== '' ? data.birthDate : undefined;
       const nombreDeSeance = data.nombreDeSeance ? Number(data.nombreDeSeance) : undefined;
+      const newPassword = data.newPassword?.trim();
+      delete data.newPassword;
       delete data.nombreDeSeance;
       delete data.assignedKine;
       delete data.birthDate;
@@ -259,7 +261,8 @@ export const PatientManagement: React.FC = () => {
           assignedKine,
           ...(nombreDeSeance !== undefined ? { nombreDeSeance } : {}),
           ...(birthDate ? { birthDate } : { birthDate: null }),
-          preferredServices: selectedServiceIds
+          preferredServices: selectedServiceIds,
+          ...(newPassword ? { newPassword } : {}),
         });
         toast.success('Patient mis à jour avec succès');
         setEditingPatient(null);
@@ -495,6 +498,17 @@ export const PatientManagement: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
                 <input type="text" defaultValue={editingPatient?.address} name="address" className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nouveau mot de passe (optionnel)</label>
+                <input
+                  type="password"
+                  name="newPassword"
+                  minLength={8}
+                  placeholder="Définir un nouveau mot de passe"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Kinésithérapeute assigné</label>
