@@ -153,6 +153,14 @@ async function connectDatabase() {
 }
 
 // Seed initial data
+const logSeed = (message, extra = '') => {
+  if (extra) {
+    console.log(`🌱 [seed] ${message}:`, extra);
+  } else {
+    console.log(`🌱 [seed] ${message}`);
+  }
+};
+
 async function seedInitialData() {
   if (!SHOULD_SEED_DATABASE) {
     console.log('ℹ️  Database seeding disabled (SEED_DATABASE != true)');
@@ -175,7 +183,7 @@ async function seedInitialData() {
       return;
     }
     
-    console.log('🌱 Seeding initial data...');
+    logSeed('Starting initial data creation');
     
     // Create admin user
     const admin = new User({
@@ -188,6 +196,7 @@ async function seedInitialData() {
       isActive: true
     });
     await admin.save();
+    logSeed('Admin user created', admin.email);
     
     // Create kine user
     const kine = new User({
@@ -203,6 +212,7 @@ async function seedInitialData() {
       isAvailable: true
     });
     await kine.save();
+    logSeed('Kiné user created', kine.email);
     
     // Create patient user
     const patient = new User({
@@ -275,12 +285,15 @@ async function seedInitialData() {
     ];
     
     const createdServices = await Service.insertMany(services);
+    logSeed(`Services created (${createdServices.length})`);
 
     patient.preferredServices = createdServices[0]?._id ? [createdServices[0]._id] : [];
     await patient.save();
+    logSeed('Patient user created', patient.email);
 
     patient2.preferredServices = createdServices[1]?._id ? [createdServices[1]._id] : [];
     await patient2.save();
+    logSeed('Patient user created', patient2.email);
 
     const equipments = [
       {
@@ -298,6 +311,7 @@ async function seedInitialData() {
     ];
 
     await Equipment.insertMany(equipments);
+    logSeed(`Equipment entries created (${equipments.length})`);
 
     const rooms = [
       {
@@ -339,6 +353,7 @@ async function seedInitialData() {
     rooms[0].assignedKines = [kine._id];
 
     await Room.insertMany(rooms);
+    logSeed(`Rooms created (${rooms.length})`);
 
     // Create public services for site vitrine
     const publicServices = [
@@ -390,6 +405,7 @@ async function seedInitialData() {
     ];
 
     await PublicService.insertMany(publicServices);
+    logSeed(`Public services created (${publicServices.length})`);
 
     // Create site settings
     const siteSettings = new SiteSettings({
@@ -421,6 +437,7 @@ async function seedInitialData() {
       }
     });
     await siteSettings.save();
+    logSeed('Site settings created');
 
     // Create site content
     const siteContents = [
@@ -505,6 +522,14 @@ async function seedInitialData() {
     ];
 
     await SiteContent.insertMany(siteContents);
+    logSeed(`Site content sections created (${siteContents.length})`);
+
+    console.table([
+      { role: 'Admin', email: 'admin@kinecare.com', password: 'admin123' },
+      { role: 'Kiné', email: 'ahmed@kinecare.com', password: 'kine123' },
+      { role: 'Patient', email: 'fatima@example.com', password: 'patient123' }
+    ]);
+    logSeed('Initial data creation completed ✅');
     
     console.log('✅ Initial data seeded successfully (users, services, equipment, rooms)');
     console.log('👤 Admin: admin@kinecare.com / admin123');
