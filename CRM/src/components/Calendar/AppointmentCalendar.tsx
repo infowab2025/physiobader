@@ -126,10 +126,10 @@ export const AppointmentCalendar: React.FC = () => {
   }, [currentDate, view, refetchAppointments]);
 
   useEffect(() => {
-    if (showCreateModal) {
+    if (showCreateModal || showEditModal) {
       fetchModalData();
     }
-  }, [showCreateModal]);
+  }, [showCreateModal, showEditModal]);
 
   useEffect(() => {
     if (isKine && user?._id) {
@@ -168,7 +168,6 @@ export const AppointmentCalendar: React.FC = () => {
   const handleEventClick = (event: CalendarEvent) => {
     setSelectedEvent(event);
     setShowEditModal(true);
-    fetchModalData(); // Ensure dropdown data is loaded
   };
 
   const handleCreateAppointment = async (e: React.FormEvent) => {

@@ -34,7 +34,7 @@ interface MessageItem {
 }
 
 interface MessagingCenterProps {
-  context: 'admin' | 'kine';
+  context: 'admin' | 'kine' | 'patient';
 }
 
 const ConversationList: React.FC<{
@@ -215,6 +215,7 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
       setMessages((prev) => [...prev, response.data.data]);
       setComposer('');
       fetchConversations();
+      toast.success('Message envoyé');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Impossible d\'envoyer le message.');
     }
@@ -222,35 +223,76 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
 
   const fetchDirectory = async () => {
     try {
-      const [patientsRes, kinesRes] = await Promise.all([
-        apiClient.get('/users?role=patient&limit=200'),
-        apiClient.get('/users/role/kines')
-      ]);
-      setPatients(patientsRes.data?.users || []);
-      setKines(kinesRes.data?.data || kinesRes.data?.kines || []);
+      if (context === 'admin') {
+        const [patientsRes, kinesRes] = await Promise.all([
+          apiClient.get('/users?role=patient&limit=200'),
+          apiClient.get('/users/role/kines')
+        ]);
+        setPatients(patientsRes.data?.users || []);
+        setKines(kinesRes.data?.data || kinesRes.data?.kines || []);
+      } else if (context === 'patient') {
+        const kinesRes = await apiClient.get('/users/role/kines');
+        setKines(kinesRes.data?.data || kinesRes.data?.kines || []);
+      }
     } catch (error) {
       console.error('Directory fetch failed', error);
     }
   };
 
   useEffect(() => {
-    if (context === 'admin') {
+    if (context === 'admin' || context === 'patient') {
       fetchDirectory();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [context]);
 
-  const canStartConversation = context === 'admin';
+  useEffect(() => {
+    if (context === 'patient' && currentUserId) {
+      setNewConversation((prev) => ({ ...prev, patientId: currentUserId }));
+    }
+  }, [context, currentUserId]);
+
+  const canStartConversation = context === 'admin' || context === 'patient';
+  const showPatientSelector = context === 'admin';
+  const showKineSelector = context === 'admin' || context === 'patient';
+  const startConversationTitle = context === 'patient' ? 'Contacter mon kiné' : 'Nouvelle conversation';
+  const startConversationDescription = context === 'patient'
+    ? 'Sélectionnez votre kiné référent, précisez l\'objet et décrivez votre besoin.'
+    : 'Créez un fil dédié entre un patient et un kiné pour centraliser les échanges.';
+  const formColumns = showPatientSelector ? 'md:grid-cols-3' : 'md:grid-cols-2';
+  const patientMessagingSteps = [
+    {
+      title: '1. Choisir le kiné',
+      description: 'Sélectionnez dans la liste le professionnel qui vous suit.'
+    },
+    {
+      title: '2. Décrire votre besoin',
+      description: 'Ajoutez un sujet et détaillez vos symptômes ou questions.'
+    },
+    {
+      title: '3. Suivre la réponse',
+      description: 'Recevez une notification dès que votre kiné répond.'
+    }
+  ];
+  const pageTitle = useMemo(() => {
+    if (context === 'admin') return 'Communication Patients / Kinés';
+    if (context === 'kine') return 'Mes échanges patients';
+    return 'Messagerie patient';
+  }, [context]);
+  const pageSubtitle = useMemo(() => {
+    if (context === 'patient') {
+      return 'Choisissez votre kiné référent et échangez en toute sécurité.';
+    }
+    return 'Historique et envoi en temps réel de messages avec notifications.';
+  }, [context]);
 
   return (
     <div className="space-y-6">
       <header className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-xs uppercase tracking-widest text-primary-500 font-semibold">Messagerie sécurisée</p>
-          <h1 className="text-2xl font-bold text-secondary-900">
-            {context === 'admin' ? 'Communication Patients / Kinés' : 'Mes échanges patients'}
-          </h1>
-          <p className="text-secondary-600 text-sm">Historique et envoi en temps réel de messages avec notifications.</p>
+          <h1 className="text-2xl font-bold text-secondary-900">{pageTitle}</h1>
+          <p className="text-secondary-600 text-sm">{pageSubtitle}</p>
         </div>
         <div className="flex items-center space-x-3">
           <div className="relative">
@@ -346,42 +388,59 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
       </div>
 
       {canStartConversation && (
-        <section className="bg-white border border-gray-200 rounded-2xl p-6 space-y-4">
-          <div className="flex items-center space-x-2">
-            <AlertCircle className="w-5 h-5 text-secondary-500" />
-            <h2 className="text-lg font-semibold text-secondary-900">Nouvelle conversation</h2>
+        <section className="bg-white border border-gray-200 rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center space-x-2">
+              <AlertCircle className="w-5 h-5 text-secondary-500" />
+              <div>
+                <h2 className="text-lg font-semibold text-secondary-900">{startConversationTitle}</h2>
+                <p className="text-sm text-secondary-500">{startConversationDescription}</p>
+              </div>
+            </div>
+            {context === 'patient' && (
+              <div className="flex items-center space-x-2 text-xs text-secondary-500">
+                <span className="inline-block w-2 h-2 rounded-full bg-primary-500" /> Notifications automatiques
+              </div>
+            )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <label className="text-sm text-secondary-700">
-              Patient
-              <select
-                className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
-                value={newConversation.patientId}
-                onChange={(e) => setNewConversation((prev) => ({ ...prev, patientId: e.target.value }))}
-              >
-                <option value="">Sélectionner</option>
-                {patients.map((patient) => (
-                  <option key={patient._id} value={patient._id}>
-                    {patient.firstName} {patient.lastName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm text-secondary-700">
-              Kiné
-              <select
-                className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
-                value={newConversation.kineId}
-                onChange={(e) => setNewConversation((prev) => ({ ...prev, kineId: e.target.value }))}
-              >
-                <option value="">Sélectionner</option>
-                {kines.map((kine) => (
-                  <option key={kine._id} value={kine._id}>
-                    {kine.firstName} {kine.lastName}
-                  </option>
-                ))}
-              </select>
-            </label>
+
+          <div className={`grid grid-cols-1 ${formColumns} gap-4`}>
+            {showPatientSelector && (
+              <label className="text-sm text-secondary-700">
+                Patient
+                <select
+                  className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
+                  value={newConversation.patientId}
+                  onChange={(e) => setNewConversation((prev) => ({ ...prev, patientId: e.target.value }))}
+                >
+                  <option value="">Sélectionner</option>
+                  {patients.map((patient) => (
+                    <option key={patient._id} value={patient._id}>
+                      {patient.firstName} {patient.lastName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {showKineSelector && (
+              <label className="text-sm text-secondary-700">
+                Kinésithérapeute
+                <select
+                  className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
+                  value={newConversation.kineId}
+                  onChange={(e) => setNewConversation((prev) => ({ ...prev, kineId: e.target.value }))}
+                >
+                  <option value="">Sélectionner</option>
+                  {kines.map((kine) => (
+                    <option key={kine._id} value={kine._id}>
+                      {kine.firstName} {kine.lastName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <label className="text-sm text-secondary-700">
               Sujet (optionnel)
               <input
@@ -389,32 +448,51 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
                 className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
                 value={newConversation.subject}
                 onChange={(e) => setNewConversation((prev) => ({ ...prev, subject: e.target.value }))}
+                placeholder={context === 'patient' ? 'Douleur, suivi, question...' : ''}
               />
             </label>
           </div>
+
           <label className="text-sm text-secondary-700">
-            Premier message
+            Message initial
             <textarea
               className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2"
               rows={3}
               value={newConversation.initialMessage}
               onChange={(e) => setNewConversation((prev) => ({ ...prev, initialMessage: e.target.value }))}
-              placeholder="Décrivez le contexte pour le patient et le kiné"
+              placeholder={context === 'patient' ? 'Expliquez vos symptômes, progrès ou questions.' : 'Décrivez le contexte pour le patient et le kiné'}
             />
           </label>
+
+          {context === 'patient' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {patientMessagingSteps.map((step) => (
+                <div key={step.title} className="border border-dashed border-primary-200 rounded-xl p-3">
+                  <p className="text-sm font-semibold text-secondary-900">{step.title}</p>
+                  <p className="text-xs text-secondary-500 mt-1">{step.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
           <button
             type="button"
             className="bg-secondary-900 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-secondary-800 disabled:opacity-50"
             onClick={async () => {
               if (!newConversation.patientId || !newConversation.kineId) {
-                toast.error('Sélectionnez un patient et un kiné.');
+                toast.error(context === 'patient' ? 'Choisissez votre kiné avant d\'envoyer.' : 'Sélectionnez un patient et un kiné.');
                 return;
               }
               setCreatingConversation(true);
               try {
                 const response = await apiClient.post('/messages/conversations', newConversation);
-                toast.success('Conversation créée');
-                setNewConversation({ patientId: '', kineId: '', subject: '', initialMessage: '' });
+                toast.success(context === 'patient' ? 'Message envoyé à votre kiné' : 'Conversation créée');
+                setNewConversation({
+                  patientId: showPatientSelector ? '' : newConversation.patientId,
+                  kineId: '',
+                  subject: '',
+                  initialMessage: ''
+                });
                 setConversations((prev) => [response.data.data, ...prev]);
               } catch (error: any) {
                 toast.error(error.response?.data?.message || 'Impossible de créer la conversation.');
@@ -424,7 +502,7 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
             }}
             disabled={creatingConversation}
           >
-            {creatingConversation ? 'Création...' : 'Créer'}
+            {creatingConversation ? 'Envoi...' : context === 'patient' ? 'Envoyer au kiné' : 'Créer'}
           </button>
         </section>
       )}
