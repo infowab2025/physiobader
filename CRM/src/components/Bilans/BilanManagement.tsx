@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CheckCircle,
@@ -12,19 +12,12 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 
-const patients = [
-  { id: 'p1', firstName: 'Marie', lastName: 'Dubois', kineIdentifiers: ['ahmed@kinecare.com', 'kine-1'] },
-  { id: 'p2', firstName: 'Pierre', lastName: 'Martin', kineIdentifiers: ['ahmed@kinecare.com', 'kine-1'] },
-  { id: 'p3', firstName: 'Sophie', lastName: 'Laurent', kineIdentifiers: ['kine-2', 'sara@kinecare.com'] },
-  { id: 'p4', firstName: 'Paul', lastName: 'Leroy', kineIdentifiers: ['kine-2', 'sara@kinecare.com'] },
-  { id: 'p5', firstName: 'Mounia', lastName: 'El Idrissi', kineIdentifiers: ['kine-1', 'ahmed@kinecare.com'] }
-];
-
-const fullName = (patientId: string) => {
-  const patient = patients.find((p) => p.id === patientId);
-  if (!patient) return 'Patient inconnu';
-  return `${patient.firstName} ${patient.lastName}`;
-};
+interface PatientOption {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+}
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -40,11 +33,16 @@ interface SessionBilanForm {
   note: string;
 }
 
-interface SessionBilanRecord extends SessionBilanForm {
+interface SessionBilanRecord {
   id: string;
+  patientId: string;
+  patientName: string;
+  date: string;
+  time: string;
+  note: string;
   createdAt: string;
-  author: string;
   kineId?: string;
+  kineName?: string;
 }
 
 interface ProtocolItem {
@@ -54,59 +52,36 @@ interface ProtocolItem {
 }
 
 interface ReportFormState {
-  patientName: string;
+  patientId: string;
   reportDate: string;
   doctorName: string;
   sessionsCount: string;
   conclusion: string;
 }
 
-interface ReportRecord extends ReportFormState {
+interface ReportRecord {
   id: string;
+  patientId: string;
+  patientName: string;
+  reportDate: string;
+  doctorName: string;
+  sessionsCount: string;
+  conclusion: string;
   createdAt: string;
   protocols: Array<Pick<ProtocolItem, 'title' | 'details'>>;
   kineId?: string;
+  kineName?: string;
 }
 
-const initialSessionHistory: SessionBilanRecord[] = [
-  {
-    id: 'session-1',
-    patientId: 'p1',
-    date: '2024-09-12',
-    time: '09:00',
-    note: 'Amplitude articulaire améliorée, douleur réduite de 30%.',
-    createdAt: '2024-09-12T10:15:00',
-    author: 'Ahmed Benali',
-    kineId: 'ahmed@kinecare.com'
-  },
-  {
-    id: 'session-2',
-    patientId: 'p3',
-    date: '2024-09-13',
-    time: '14:00',
-    note: 'Bonne tolérance au renforcement, protocole maintenu.',
-    createdAt: '2024-09-13T14:55:00',
-    author: 'Sara Alami',
-    kineId: 'sara@kinecare.com'
-  }
-];
-
-const initialReportHistory: ReportRecord[] = [
-  {
-    id: 'report-1',
-    patientName: 'Marie Dubois',
-    reportDate: '2024-09-10',
-    doctorName: 'Dr. Lefevre',
-    sessionsCount: '12',
-    conclusion: 'Objectifs atteints à 80%, poursuite en auto-rééducation recommandée.',
-    createdAt: '2024-09-11T08:30:00',
-    kineId: 'ahmed@kinecare.com',
-    protocols: [
-      { title: 'Phase 1 - Mobilisation douce', details: '3 séances/semaine sur 2 semaines' },
-      { title: 'Phase 2 - Renforcement progressif', details: 'Ajout d\'élastiques, travail proprioceptif' }
-    ]
-  }
-];
+interface ReportPayloadBase {
+  patientId: string;
+  patientName: string;
+  reportDate: string;
+  doctorName: string;
+  sessionsCount: string;
+  conclusion: string;
+  protocols: Array<Pick<ProtocolItem, 'title' | 'details'>>;
+}
 
 const formatDate = (value: string) => {
   if (!value) return 'Date non définie';
@@ -219,28 +194,34 @@ const assemblePdf = (contentStream: string) => {
 };
 
 export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ context }) => {
-  const { user } = useAuth();
+  const { user, apiClient } = useAuth();
   const userIdentifier = user?.id || user?.email || '';
+  const userObjectId = user?.id || '';
+  const [patients, setPatients] = useState<PatientOption[]>([]);
+  const [loadingPatients, setLoadingPatients] = useState(false);
+  const [loadingBilans, setLoadingBilans] = useState(false);
   const [sessionForm, setSessionForm] = useState<SessionBilanForm>({
     patientId: '',
     date: '',
     time: '',
     note: ''
   });
-  const [sessionHistory, setSessionHistory] = useState<SessionBilanRecord[]>(initialSessionHistory);
+  const [sessionHistory, setSessionHistory] = useState<SessionBilanRecord[]>([]);
+  const [savingSession, setSavingSession] = useState(false);
 
   const [protocols, setProtocols] = useState<ProtocolItem[]>([
     { id: generateId(), title: 'Phase initiale', details: '' }
   ]);
 
   const [reportForm, setReportForm] = useState<ReportFormState>({
-    patientName: '',
+    patientId: '',
     reportDate: '',
     doctorName: '',
     sessionsCount: '6',
     conclusion: ''
   });
-  const [reportHistory, setReportHistory] = useState<ReportRecord[]>(initialReportHistory);
+  const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
+  const [savingReport, setSavingReport] = useState(false);
 
   const heroCopy = useMemo(() => {
     if (context === 'admin') {
@@ -257,24 +238,139 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     };
   }, [context]);
 
-  const handleSessionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const mapPatientFromApi = (patient: any): PatientOption => ({
+    id: patient?._id || patient?.id || '',
+    firstName: patient?.firstName || 'Patient',
+    lastName: patient?.lastName || '',
+    email: patient?.email,
+  });
+
+  const mapSessionRecord = (record: any): SessionBilanRecord => ({
+    id: record?.id || record?._id || generateId(),
+    patientId: record?.patientId || record?.patient?._id || record?.patient || '',
+    patientName:
+      record?.patientName ||
+      (record?.patient ? `${record.patient.firstName || ''} ${record.patient.lastName || ''}`.trim() : 'Patient'),
+    date: record?.date || '',
+    time: record?.time || '',
+    note: record?.note || '',
+    createdAt: record?.createdAt || new Date().toISOString(),
+    kineId: record?.kineId || record?.kine?._id || record?.kine,
+    kineName:
+      record?.kineName ||
+      (record?.kine ? `${record.kine.firstName || ''} ${record.kine.lastName || ''}`.trim() : undefined),
+  });
+
+  const mapReportRecord = (record: any): ReportRecord => ({
+    id: record?.id || record?._id || generateId(),
+    patientId: record?.patientId || record?.patient?._id || record?.patient || '',
+    patientName:
+      record?.patientName ||
+      (record?.patient ? `${record.patient.firstName || ''} ${record.patient.lastName || ''}`.trim() : 'Patient'),
+    reportDate: record?.reportDate || '',
+    doctorName: record?.doctorName || '',
+    sessionsCount: String(record?.sessionsCount ?? ''),
+    conclusion: record?.conclusion || '',
+    createdAt: record?.createdAt || new Date().toISOString(),
+    protocols: Array.isArray(record?.protocols)
+      ? record.protocols.map((protocol: any) => ({
+          title: protocol?.title || '',
+          details: protocol?.details || '',
+        }))
+      : [],
+    kineId: record?.kineId || record?.kine?._id || record?.kine,
+    kineName:
+      record?.kineName ||
+      (record?.kine ? `${record.kine.firstName || ''} ${record.kine.lastName || ''}`.trim() : undefined),
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPatients = async () => {
+      try {
+        setLoadingPatients(true);
+        const endpoint = context === 'admin' ? '/users/role/patient' : '/users/my-patients';
+        const response = await apiClient.get(endpoint);
+        const payload = Array.isArray(response.data?.data ?? response.data)
+          ? response.data?.data ?? response.data
+          : [];
+        if (!isMounted) return;
+        setPatients(payload.map(mapPatientFromApi));
+      } catch (error: any) {
+        if (!isMounted) return;
+        const message = error.response?.data?.message || 'Impossible de charger les patients.';
+        toast.error(message);
+      } finally {
+        if (isMounted) {
+          setLoadingPatients(false);
+        }
+      }
+    };
+
+    fetchPatients();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [apiClient, context]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchBilans = async () => {
+      try {
+        setLoadingBilans(true);
+        const [sessionsResponse, reportsResponse] = await Promise.all([
+          apiClient.get('/bilans/sessions'),
+          apiClient.get('/bilans/reports'),
+        ]);
+        if (!active) return;
+        const sessionsPayload = sessionsResponse.data?.data ?? sessionsResponse.data ?? [];
+        const reportsPayload = reportsResponse.data?.data ?? reportsResponse.data ?? [];
+        setSessionHistory(sessionsPayload.map(mapSessionRecord));
+        setReportHistory(reportsPayload.map(mapReportRecord));
+      } catch (error: any) {
+        if (!active) return;
+        const message = error.response?.data?.message || 'Impossible de charger les bilans.';
+        toast.error(message);
+      } finally {
+        if (active) {
+          setLoadingBilans(false);
+        }
+      }
+    };
+
+    fetchBilans();
+
+    return () => {
+      active = false;
+    };
+  }, [apiClient, context]);
+
+  const handleSessionSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!sessionForm.patientId || !sessionForm.date || !sessionForm.time || !sessionForm.note.trim()) {
       toast.error('Merci de renseigner l\'ensemble des champs du bilan séance.');
       return;
     }
 
-    const newRecord: SessionBilanRecord = {
-      ...sessionForm,
-      id: generateId(),
-      createdAt: new Date().toISOString(),
-      author: context === 'admin' ? 'Administrateur' : user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Mon profil Kiné',
-      kineId: userIdentifier || 'admin'
-    };
-
-    setSessionHistory((prev) => [newRecord, ...prev]);
-    setSessionForm({ patientId: '', date: '', time: '', note: '' });
-    toast.success('Bilan de séance enregistré');
+    try {
+      setSavingSession(true);
+      const response = await apiClient.post('/bilans/sessions', {
+        patientId: sessionForm.patientId,
+        date: sessionForm.date,
+        time: sessionForm.time,
+        note: sessionForm.note.trim(),
+      });
+      const savedRecord = mapSessionRecord(response.data?.data ?? response.data);
+      setSessionHistory((prev) => [savedRecord, ...prev]);
+      setSessionForm({ patientId: '', date: '', time: '', note: '' });
+      toast.success('Bilan de séance enregistré');
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Impossible d\'enregistrer le bilan de séance.';
+      toast.error(message);
+    } finally {
+      setSavingSession(false);
+    }
   };
 
   const handleProtocolChange = (id: string, field: keyof ProtocolItem, value: string) => {
@@ -290,13 +386,18 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
   };
 
   const resetReportForm = () => {
-    setReportForm({ patientName: '', reportDate: '', doctorName: '', sessionsCount: '6', conclusion: '' });
+    setReportForm({ patientId: '', reportDate: '', doctorName: '', sessionsCount: '6', conclusion: '' });
     setProtocols([{ id: generateId(), title: 'Phase initiale', details: '' }]);
   };
 
-  const buildReportPayload = (): ReportRecord | null => {
-    if (!reportForm.patientName.trim() || !reportForm.reportDate || !reportForm.conclusion.trim()) {
-      toast.error('Patient, date et conclusion sont obligatoires pour le bilan rapport.');
+  const buildReportPayload = (): ReportPayloadBase | null => {
+    if (!reportForm.patientId) {
+      toast.error('Merci de sélectionner un patient.');
+      return null;
+    }
+
+    if (!reportForm.reportDate || !reportForm.conclusion.trim()) {
+      toast.error('Date et conclusion sont obligatoires pour le bilan rapport.');
       return null;
     }
 
@@ -319,29 +420,60 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     }
 
     return {
-      ...reportForm,
+      patientId: reportForm.patientId,
+      patientName: patientNameMap.get(reportForm.patientId) || 'Patient',
+      reportDate: reportForm.reportDate,
+      doctorName: reportForm.doctorName.trim(),
       sessionsCount: sessionsCount.toString(),
-      id: generateId(),
-      createdAt: new Date().toISOString(),
+      conclusion: reportForm.conclusion.trim(),
       protocols: cleanedProtocols,
-      kineId: userIdentifier || 'admin'
     };
   };
 
-  const handleReportSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleReportSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const payload = buildReportPayload();
     if (!payload) return;
 
-    setReportHistory((prev) => [payload, ...prev]);
-    toast.success('Bilan rapport enregistré');
-    resetReportForm();
+    try {
+      setSavingReport(true);
+      const response = await apiClient.post('/bilans/reports', {
+        patientId: payload.patientId,
+        reportDate: payload.reportDate,
+        doctorName: payload.doctorName || undefined,
+        sessionsCount: Number(payload.sessionsCount),
+        conclusion: payload.conclusion,
+        protocols: payload.protocols,
+      });
+      const savedRecord = mapReportRecord(response.data?.data ?? response.data);
+      setReportHistory((prev) => [savedRecord, ...prev]);
+      toast.success('Bilan rapport enregistré');
+      resetReportForm();
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Impossible d\'enregistrer le rapport.';
+      toast.error(message);
+    } finally {
+      setSavingReport(false);
+    }
   };
 
   const handleGeneratePdf = () => {
     const payload = buildReportPayload();
     if (!payload) return;
-    const blob = buildPdfDocument(payload);
+    const pdfRecord: ReportRecord = {
+      id: generateId(),
+      patientId: payload.patientId,
+      patientName: payload.patientName,
+      reportDate: payload.reportDate,
+      doctorName: payload.doctorName,
+      sessionsCount: payload.sessionsCount,
+      conclusion: payload.conclusion,
+      createdAt: new Date().toISOString(),
+      protocols: payload.protocols,
+      kineId: userIdentifier || 'admin',
+      kineName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : undefined,
+    };
+    const blob = buildPdfDocument(pdfRecord);
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     const safeName = payload.patientName.toLowerCase().replace(/[^a-z0-9]+/gi, '-');
@@ -352,29 +484,30 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     toast.success('PDF généré');
   };
 
-  const accessiblePatients = useMemo(() => {
-    if (context === 'admin') {
-      return patients;
-    }
-    if (!userIdentifier) {
-      return [];
-    }
-    return patients.filter((patient) => patient.kineIdentifiers?.includes(userIdentifier));
-  }, [context, userIdentifier]);
+  const patientNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    patients.forEach((patient) => {
+      const display = `${patient.firstName} ${patient.lastName}`.trim();
+      map.set(patient.id, display || patient.email || 'Patient');
+    });
+    return map;
+  }, [patients]);
+
+  const accessiblePatients = useMemo(() => patients, [patients]);
 
   const visibleSessions = useMemo(() => {
     if (context === 'admin') return sessionHistory;
-    if (!userIdentifier) return [];
-    return sessionHistory.filter((record) => record.kineId === userIdentifier);
-  }, [context, sessionHistory, userIdentifier]);
+    if (!userObjectId) return [];
+    return sessionHistory.filter((record) => record.kineId === userObjectId || record.kineId === userIdentifier);
+  }, [context, sessionHistory, userIdentifier, userObjectId]);
 
   const visibleReports = useMemo(() => {
     if (context === 'admin') return reportHistory;
-    if (!userIdentifier) return [];
-    return reportHistory.filter((record) => record.kineId === userIdentifier);
-  }, [context, reportHistory, userIdentifier]);
+    if (!userObjectId) return [];
+    return reportHistory.filter((record) => record.kineId === userObjectId || record.kineId === userIdentifier);
+  }, [context, reportHistory, userIdentifier, userObjectId]);
 
-  const patientOptionsEmpty = context === 'kine' && accessiblePatients.length === 0;
+  const patientOptionsEmpty = context === 'kine' && !loadingPatients && accessiblePatients.length === 0;
 
   return (
     <div className="space-y-8">
@@ -420,7 +553,7 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
                   className="w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-400"
                   value={sessionForm.patientId}
                   onChange={(event) => setSessionForm((prev) => ({ ...prev, patientId: event.target.value }))}
-                  disabled={patientOptionsEmpty}
+                  disabled={patientOptionsEmpty || loadingPatients}
                 >
                   <option value="">Sélectionner un patient</option>
                   {accessiblePatients.map((patient) => (
@@ -469,9 +602,10 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
 
             <button
               type="submit"
-              className="w-full bg-primary-500 text-white py-2.5 rounded-lg font-semibold hover:bg-primary-600 transition-colors"
+              className="w-full bg-primary-500 text-white py-2.5 rounded-lg font-semibold hover:bg-primary-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={savingSession}
             >
-              Enregistrer la note de séance
+              {savingSession ? 'Enregistrement...' : 'Enregistrer la note de séance'}
             </button>
           </form>
 
@@ -484,11 +618,11 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
               {visibleSessions.map((record) => (
                 <div key={record.id} className="p-3 border border-gray-100 rounded-xl hover:border-primary-100 transition-colors bg-gray-50">
                   <div className="flex items-center justify-between">
-                    <p className="font-semibold text-secondary-900">{fullName(record.patientId)}</p>
+                    <p className="font-semibold text-secondary-900">{record.patientName || patientNameMap.get(record.patientId) || 'Patient'}</p>
                     <span className="text-xs text-secondary-500">{formatDate(record.date)} • {formatTime(record.time)}</span>
                   </div>
                   <p className="text-sm text-secondary-600 mt-1">{record.note}</p>
-                  <p className="text-xs text-secondary-400 mt-2">Rédigé par {record.author}</p>
+                  <p className="text-xs text-secondary-400 mt-2">Rédigé par {record.kineName || 'Kinésithérapeute'}</p>
                 </div>
               ))}
             </div>
@@ -510,19 +644,25 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
           <form onSubmit={handleReportSubmit} className="space-y-4">
             <div>
               <label className="text-sm font-medium text-secondary-700">Patient</label>
-              <input
-                type="text"
-                className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-400"
-                placeholder="Nom et prénom"
-                value={reportForm.patientName}
-                onChange={(event) => setReportForm((prev) => ({ ...prev, patientName: event.target.value }))}
-                list="bilan-patient-list"
-              />
-              <datalist id="bilan-patient-list">
-                {accessiblePatients.map((patient) => (
-                  <option key={patient.id} value={`${patient.firstName} ${patient.lastName}`} />
-                ))}
-              </datalist>
+              <div className="mt-1 relative">
+                <Users className="w-4 h-4 absolute left-3 top-3 text-secondary-400" />
+                <select
+                  className="w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-400"
+                  value={reportForm.patientId}
+                  onChange={(event) => setReportForm((prev) => ({ ...prev, patientId: event.target.value }))}
+                  disabled={patientOptionsEmpty || loadingPatients}
+                >
+                  <option value="">Sélectionner un patient</option>
+                  {accessiblePatients.map((patient) => (
+                    <option key={patient.id} value={patient.id}>
+                      {patient.firstName} {patient.lastName}
+                    </option>
+                  ))}
+                </select>
+                {patientOptionsEmpty && (
+                  <p className="text-xs text-secondary-500 mt-1">Aucun patient n'est assigné pour le moment.</p>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -614,9 +754,10 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
               <button
                 type="submit"
-                className="flex-1 bg-secondary-900 text-white py-2.5 rounded-lg font-semibold hover:bg-secondary-800 transition-colors"
+                className="flex-1 bg-secondary-900 text-white py-2.5 rounded-lg font-semibold hover:bg-secondary-800 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                disabled={savingReport}
               >
-                Enregistrer le rapport
+                {savingReport ? 'Enregistrement...' : 'Enregistrer le rapport'}
               </button>
               <button
                 type="button"

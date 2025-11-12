@@ -22,6 +22,7 @@ const deviceRoutes = require('./routes/devices');
 const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
 const adminRoutes = require('./routes/admin');
+const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
@@ -810,6 +811,7 @@ app.use('/api/kines', kinesRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/documents', documentRoutes);
+app.use('/api/bilans', bilanRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Health check

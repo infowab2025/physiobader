@@ -19,6 +19,7 @@ import {
   Trash2,
   TrendingUp,
   UserRound,
+  UserSquare2,
 } from 'lucide-react';
 
 interface DocumentItem {
@@ -64,6 +65,17 @@ interface NotificationItem {
   detail: string;
   date: string;
   type: 'rdv' | 'document' | 'message';
+}
+
+interface PatientProfile {
+  name: string;
+  id: string;
+  birthDate: string;
+  email: string;
+  phone: string;
+  emergencyContact: string;
+  emergencyPhone: string;
+  address: string;
 }
 
 interface KineMember {
@@ -112,7 +124,7 @@ const patientOverview = {
   },
 };
 
-const profileCard = {
+const initialPatientProfile: PatientProfile = {
   name: 'Bader Mahfoud',
   id: 'PT-0094',
   birthDate: '08 Mai 1990',
@@ -346,6 +358,8 @@ const bilanReports = [
 ];
 
 export default function PatientSessionPage() {
+  const [patientProfile, setPatientProfile] = useState(initialPatientProfile);
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [documents, setDocuments] = useState(initialDocuments);
   const [downloadQueue, setDownloadQueue] = useState(initialDownloadQueue);
   const [messages, setMessages] = useState(initialMessages);
@@ -396,6 +410,15 @@ export default function PatientSessionPage() {
 
     setPasswordStatus({ type: 'success', text: 'Mot de passe mis à jour avec succès.' });
     setPasswordForm({ current: '', next: '', confirm: '' });
+  };
+
+  const handleProfileUpdate = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!patientProfile.email || !patientProfile.phone) {
+      setProfileStatus('Email et téléphone sont obligatoires.');
+      return;
+    }
+    setProfileStatus('Informations personnelles enregistrées.');
   };
 
   const handleSendMessage = () => {
@@ -623,31 +646,94 @@ export default function PatientSessionPage() {
               </div>
               <div>
                 <p className="text-sm text-gray-400">Ma fiche patient</p>
-                <p className="text-2xl font-semibold">{profileCard.name}</p>
-                <p className="text-gray-300">ID {profileCard.id}</p>
+                <p className="text-2xl font-semibold">{patientProfile.name}</p>
+                <p className="text-gray-300">ID {patientProfile.id}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div className="space-y-1">
                 <p className="text-gray-400">Date de naissance</p>
-                <p className="font-medium">{profileCard.birthDate}</p>
+                <p className="font-medium">{patientProfile.birthDate}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-gray-400">Adresse</p>
-                <p className="font-medium">{profileCard.address}</p>
+                <p className="font-medium">{patientProfile.address}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-gray-400">Email</p>
-                <p className="font-medium">{profileCard.email}</p>
+                <p className="font-medium">{patientProfile.email}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-gray-400">Téléphone</p>
-                <p className="font-medium">{profileCard.phone}</p>
+                <p className="font-medium">{patientProfile.phone}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-gray-400">Contact d’urgence</p>
-                <p className="font-medium">{profileCard.emergencyContact} ({profileCard.emergencyPhone})</p>
+                <p className="font-medium">{patientProfile.emergencyContact} ({patientProfile.emergencyPhone})</p>
               </div>
+            </div>
+            <div className="bg-black/30 border border-white/5 rounded-2xl p-4 text-sm space-y-3">
+              <div className="flex items-center gap-2 text-red-200 text-xs uppercase tracking-widest">
+                <UserSquare2 size={16} /> Modifier mes informations
+              </div>
+              <form onSubmit={handleProfileUpdate} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  type="email"
+                  value={patientProfile.email}
+                  onChange={(event) =>
+                    setPatientProfile((prev) => ({ ...prev, email: event.target.value }))
+                  }
+                  className="rounded-2xl bg-black/60 border border-white/10 px-3 py-2 focus:outline-none focus:border-red-500"
+                  placeholder="Email"
+                />
+                <input
+                  type="tel"
+                  value={patientProfile.phone}
+                  onChange={(event) =>
+                    setPatientProfile((prev) => ({ ...prev, phone: event.target.value }))
+                  }
+                  className="rounded-2xl bg-black/60 border border-white/10 px-3 py-2 focus:outline-none focus:border-red-500"
+                  placeholder="Téléphone"
+                />
+                <input
+                  type="text"
+                  value={patientProfile.address}
+                  onChange={(event) =>
+                    setPatientProfile((prev) => ({ ...prev, address: event.target.value }))
+                  }
+                  className="md:col-span-2 rounded-2xl bg-black/60 border border-white/10 px-3 py-2 focus:outline-none focus:border-red-500"
+                  placeholder="Adresse"
+                />
+                <input
+                  type="text"
+                  value={patientProfile.emergencyContact}
+                  onChange={(event) =>
+                    setPatientProfile((prev) => ({ ...prev, emergencyContact: event.target.value }))
+                  }
+                  className="rounded-2xl bg-black/60 border border-white/10 px-3 py-2 focus:outline-none focus:border-red-500"
+                  placeholder="Contact d'urgence"
+                />
+                <input
+                  type="tel"
+                  value={patientProfile.emergencyPhone}
+                  onChange={(event) =>
+                    setPatientProfile((prev) => ({ ...prev, emergencyPhone: event.target.value }))
+                  }
+                  className="rounded-2xl bg-black/60 border border-white/10 px-3 py-2 focus:outline-none focus:border-red-500"
+                  placeholder="Téléphone d'urgence"
+                />
+                <button
+                  type="submit"
+                  className="md:col-span-2 bg-red-600 rounded-2xl py-2 text-sm font-semibold hover:bg-red-500 transition"
+                >
+                  Enregistrer mes infos
+                </button>
+                {profileStatus && (
+                  <div className="md:col-span-2 text-xs text-green-300 bg-green-500/10 border border-green-500/20 rounded-2xl px-3 py-2">
+                    {profileStatus}
+                  </div>
+                )}
+              </form>
             </div>
             <div className="bg-black/30 border border-white/5 rounded-2xl p-4 text-sm">
               <p className="text-gray-400">Remarques du kiné</p>

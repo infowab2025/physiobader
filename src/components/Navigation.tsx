@@ -18,6 +18,8 @@ export default function Navigation({ currentPage, onNavigate }: NavigationProps)
     { id: 'contact', label: 'Contact' },
     { id: 'logiciel', label: 'Logiciel' },
     { id: 'patient', label: 'Espace patient' },
+    { id: 'kine', label: 'Espace kiné' },
+    { id: 'admin', label: 'Admin' },
   ];
 
   const handleNavigate = (page: string) => {

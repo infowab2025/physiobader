@@ -8,6 +8,8 @@ import ContactPage from './pages/ContactPage';
 import LogicielPage from './pages/LogicielPage';
 import Navigation from './components/Navigation';
 import PatientSessionPage from './pages/PatientSessionPage';
+import KineSessionPage from './pages/KineSessionPage';
+import AdminSessionPage from './pages/AdminSessionPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
@@ -30,6 +32,10 @@ function App() {
         return <LogicielPage />;
       case 'patient':
         return <PatientSessionPage />;
+      case 'kine':
+        return <KineSessionPage />;
+      case 'admin':
+        return <AdminSessionPage />;
       default:
         return <HomePage />;
     }
