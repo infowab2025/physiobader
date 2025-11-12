@@ -99,7 +99,10 @@ export const useSiteContent = () => {
       setServices(Array.isArray(servicesRes.data) ? servicesRes.data : []);
       setSettings(settingsRes.data);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Erreur lors du chargement');
+      const message = err.message === 'Network Error'
+        ? 'API injoignable. Assurez-vous que le backend tourne sur http://localhost:9000.'
+        : err.response?.data?.message || 'Erreur lors du chargement';
+      setError(message);
       console.error('Erreur lors du chargement des données du site:', err);
       // Reset to empty arrays on error to prevent TypeError
       setContents([]);

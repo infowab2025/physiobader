@@ -38,8 +38,24 @@ interface RegisterData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Configure axios defaults
-const API_URL = import.meta.env.VITE_API_URL || 'http://54.160.237.169:9000/api';
-console.log(API_URL);
+const resolveDefaultApiUrl = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'http://localhost:9000/api';
+    }
+  }
+
+  // Fallback to the public instance used in production deployments
+  return 'http://54.160.237.169:9000/api';
+};
+
+const API_URL = resolveDefaultApiUrl();
+console.log('🔗 API URL:', API_URL);
 const getApiClient = () => {
   const instance = axios.create({
     baseURL: API_URL,
@@ -138,7 +154,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Erreur de connexion';
+      let message = error.response?.data?.message || error.message || 'Erreur de connexion';
+
+      if (message === 'Network Error') {
+        message = 'API injoignable. Lancez le backend (npm run server) ou vérifiez VITE_API_URL.';
+      }
       
       console.error('❌ AuthContext: Login error for', email, error);
       localStorage.removeItem('token');
@@ -169,7 +189,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       toast.success(`Compte créé avec succès ! Bienvenue ${newUser.firstName} !`);
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Erreur lors de la création du compte';
+      let message = error.response?.data?.message || error.message || 'Erreur lors de la création du compte';
+
+      if (message === 'Network Error') {
+        message = 'API injoignable. Lancez le backend (npm run server) ou vérifiez VITE_API_URL.';
+      }
       
       console.error('❌ AuthContext: Register error for', userData.email, error);
       localStorage.removeItem('token');
