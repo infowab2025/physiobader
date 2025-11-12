@@ -17,6 +17,8 @@ const roomRoutes = require('./routes/rooms');
 const siteRoutes = require('./routes/site');
 const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
+const messageRoutes = require('./routes/messages');
+const deviceRoutes = require('./routes/devices');
 const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
 const adminRoutes = require('./routes/admin');
@@ -805,6 +807,8 @@ app.use('/api/notifications', notificationRoutes);
 
 app.use('/api/equipment', equipmentRoutes);
 app.use('/api/kines', kinesRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/devices', deviceRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/admin', adminRoutes);
 

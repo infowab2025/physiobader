@@ -10,13 +10,14 @@ import {
   Users
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../contexts/AuthContext';
 
 const patients = [
-  { id: 'p1', firstName: 'Marie', lastName: 'Dubois' },
-  { id: 'p2', firstName: 'Pierre', lastName: 'Martin' },
-  { id: 'p3', firstName: 'Sophie', lastName: 'Laurent' },
-  { id: 'p4', firstName: 'Paul', lastName: 'Leroy' },
-  { id: 'p5', firstName: 'Mounia', lastName: 'El Idrissi' }
+  { id: 'p1', firstName: 'Marie', lastName: 'Dubois', kineIdentifiers: ['ahmed@kinecare.com', 'kine-1'] },
+  { id: 'p2', firstName: 'Pierre', lastName: 'Martin', kineIdentifiers: ['ahmed@kinecare.com', 'kine-1'] },
+  { id: 'p3', firstName: 'Sophie', lastName: 'Laurent', kineIdentifiers: ['kine-2', 'sara@kinecare.com'] },
+  { id: 'p4', firstName: 'Paul', lastName: 'Leroy', kineIdentifiers: ['kine-2', 'sara@kinecare.com'] },
+  { id: 'p5', firstName: 'Mounia', lastName: 'El Idrissi', kineIdentifiers: ['kine-1', 'ahmed@kinecare.com'] }
 ];
 
 const fullName = (patientId: string) => {
@@ -43,6 +44,7 @@ interface SessionBilanRecord extends SessionBilanForm {
   id: string;
   createdAt: string;
   author: string;
+  kineId?: string;
 }
 
 interface ProtocolItem {
@@ -63,6 +65,7 @@ interface ReportRecord extends ReportFormState {
   id: string;
   createdAt: string;
   protocols: Array<Pick<ProtocolItem, 'title' | 'details'>>;
+  kineId?: string;
 }
 
 const initialSessionHistory: SessionBilanRecord[] = [
@@ -73,7 +76,8 @@ const initialSessionHistory: SessionBilanRecord[] = [
     time: '09:00',
     note: 'Amplitude articulaire améliorée, douleur réduite de 30%.',
     createdAt: '2024-09-12T10:15:00',
-    author: 'Ahmed Benali'
+    author: 'Ahmed Benali',
+    kineId: 'ahmed@kinecare.com'
   },
   {
     id: 'session-2',
@@ -82,7 +86,8 @@ const initialSessionHistory: SessionBilanRecord[] = [
     time: '14:00',
     note: 'Bonne tolérance au renforcement, protocole maintenu.',
     createdAt: '2024-09-13T14:55:00',
-    author: 'Sara Alami'
+    author: 'Sara Alami',
+    kineId: 'sara@kinecare.com'
   }
 ];
 
@@ -95,6 +100,7 @@ const initialReportHistory: ReportRecord[] = [
     sessionsCount: '12',
     conclusion: 'Objectifs atteints à 80%, poursuite en auto-rééducation recommandée.',
     createdAt: '2024-09-11T08:30:00',
+    kineId: 'ahmed@kinecare.com',
     protocols: [
       { title: 'Phase 1 - Mobilisation douce', details: '3 séances/semaine sur 2 semaines' },
       { title: 'Phase 2 - Renforcement progressif', details: 'Ajout d\'élastiques, travail proprioceptif' }
@@ -213,6 +219,8 @@ const assemblePdf = (contentStream: string) => {
 };
 
 export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ context }) => {
+  const { user } = useAuth();
+  const userIdentifier = user?.id || user?.email || '';
   const [sessionForm, setSessionForm] = useState<SessionBilanForm>({
     patientId: '',
     date: '',
@@ -260,7 +268,8 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
       ...sessionForm,
       id: generateId(),
       createdAt: new Date().toISOString(),
-      author: context === 'admin' ? 'Administrateur' : 'Mon profil Kiné'
+      author: context === 'admin' ? 'Administrateur' : user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Mon profil Kiné',
+      kineId: userIdentifier || 'admin'
     };
 
     setSessionHistory((prev) => [newRecord, ...prev]);
@@ -314,7 +323,8 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
       sessionsCount: sessionsCount.toString(),
       id: generateId(),
       createdAt: new Date().toISOString(),
-      protocols: cleanedProtocols
+      protocols: cleanedProtocols,
+      kineId: userIdentifier || 'admin'
     };
   };
 
@@ -341,6 +351,30 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     window.URL.revokeObjectURL(url);
     toast.success('PDF généré');
   };
+
+  const accessiblePatients = useMemo(() => {
+    if (context === 'admin') {
+      return patients;
+    }
+    if (!userIdentifier) {
+      return [];
+    }
+    return patients.filter((patient) => patient.kineIdentifiers?.includes(userIdentifier));
+  }, [context, userIdentifier]);
+
+  const visibleSessions = useMemo(() => {
+    if (context === 'admin') return sessionHistory;
+    if (!userIdentifier) return [];
+    return sessionHistory.filter((record) => record.kineId === userIdentifier);
+  }, [context, sessionHistory, userIdentifier]);
+
+  const visibleReports = useMemo(() => {
+    if (context === 'admin') return reportHistory;
+    if (!userIdentifier) return [];
+    return reportHistory.filter((record) => record.kineId === userIdentifier);
+  }, [context, reportHistory, userIdentifier]);
+
+  const patientOptionsEmpty = context === 'kine' && accessiblePatients.length === 0;
 
   return (
     <div className="space-y-8">
@@ -386,14 +420,18 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
                   className="w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-400"
                   value={sessionForm.patientId}
                   onChange={(event) => setSessionForm((prev) => ({ ...prev, patientId: event.target.value }))}
+                  disabled={patientOptionsEmpty}
                 >
                   <option value="">Sélectionner un patient</option>
-                  {patients.map((patient) => (
+                  {accessiblePatients.map((patient) => (
                     <option key={patient.id} value={patient.id}>
                       {patient.firstName} {patient.lastName}
                     </option>
                   ))}
                 </select>
+                {patientOptionsEmpty && (
+                  <p className="text-xs text-secondary-500 mt-1">Vous n'avez pas encore de patients assignés.</p>
+                )}
               </div>
             </div>
 
@@ -440,10 +478,10 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
           <div className="mt-8">
             <h3 className="text-sm font-semibold text-secondary-700 uppercase tracking-wide mb-3">Bilans récents</h3>
             <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-              {sessionHistory.length === 0 && (
+              {visibleSessions.length === 0 && (
                 <p className="text-secondary-500 text-sm">Aucun bilan enregistré pour le moment.</p>
               )}
-              {sessionHistory.map((record) => (
+              {visibleSessions.map((record) => (
                 <div key={record.id} className="p-3 border border-gray-100 rounded-xl hover:border-primary-100 transition-colors bg-gray-50">
                   <div className="flex items-center justify-between">
                     <p className="font-semibold text-secondary-900">{fullName(record.patientId)}</p>
@@ -481,7 +519,7 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
                 list="bilan-patient-list"
               />
               <datalist id="bilan-patient-list">
-                {patients.map((patient) => (
+                {accessiblePatients.map((patient) => (
                   <option key={patient.id} value={`${patient.firstName} ${patient.lastName}`} />
                 ))}
               </datalist>
@@ -593,10 +631,10 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
           <div className="mt-8">
             <h3 className="text-sm font-semibold text-secondary-700 uppercase tracking-wide mb-3">Rapports enregistrés</h3>
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
-              {reportHistory.length === 0 && (
+              {visibleReports.length === 0 && (
                 <p className="text-secondary-500 text-sm">Aucun rapport disponible.</p>
               )}
-              {reportHistory.map((record) => (
+              {visibleReports.map((record) => (
                 <div key={record.id} className="p-4 border border-gray-100 rounded-xl bg-gray-50">
                   <div className="flex items-center justify-between">
                     <div>

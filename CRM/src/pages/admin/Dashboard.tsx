@@ -39,6 +39,7 @@ import { ServiceManagement } from '../../components/Admin/ServiceManagement';
 import { RoomManagement } from '../../components/Admin/RoomManagement';
 import { useAuth } from '../../contexts/AuthContext';
 import { BilanManagement } from '../../components/Bilans/BilanManagement';
+import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 
 interface DashboardStats {
   totalPatients: number;
@@ -271,6 +272,7 @@ export const AdminDashboard: React.FC = () => {
       <Route path="site-content" element={<SiteContentManager />} />
       <Route path="services" element={<ServiceManagement />} />
       <Route path="rooms" element={<RoomManagement />} />
+      <Route path="communication" element={<MessagingCenter context="admin" />} />
       <Route path="settings" element={<div>Paramètres</div>} />
     </Routes>
   );
