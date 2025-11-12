@@ -22,6 +22,7 @@ interface AuthContextType {
   register: (userData: RegisterData) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
+  isOfflineMode: boolean;
 }
 
 interface RegisterData {
@@ -59,10 +60,27 @@ const resolveDefaultApiUrl = () => {
 };
 
 const API_URL = resolveDefaultApiUrl();
+
+const parseApiUrl = () => {
+  try {
+    return new URL(API_URL);
+  } catch (error) {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return new URL(API_URL, window.location.origin);
+    }
+    return new URL(API_URL, 'http://localhost:5173');
+  }
+};
+
+const parsedApiUrl = parseApiUrl();
+const API_BASE_URL = `${parsedApiUrl.protocol}//${parsedApiUrl.host}`;
+const API_PATH_PREFIX = parsedApiUrl.pathname.replace(/\/$/, '');
+
 console.log('🔗 API URL:', API_URL);
+console.log('🔗 API base:', API_BASE_URL, '| prefix:', API_PATH_PREFIX || '/');
 const getApiClient = () => {
   const instance = axios.create({
-    baseURL: API_URL,
+    baseURL: API_BASE_URL,
     timeout: 10000,
     headers: {
       'Content-Type': 'application/json',
@@ -71,7 +89,18 @@ const getApiClient = () => {
 
   instance.interceptors.request.use(
     (config) => {
-      console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+      if (config.url && !config.url.startsWith('http')) {
+        const normalizedPath = config.url.startsWith('/') ? config.url : `/${config.url}`;
+        if (API_PATH_PREFIX) {
+          config.url = normalizedPath.startsWith(API_PATH_PREFIX)
+            ? normalizedPath
+            : `${API_PATH_PREFIX}${normalizedPath}`;
+        } else {
+          config.url = normalizedPath;
+        }
+      }
+
+      console.log(`🚀 Sending request to ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`);
       const token = localStorage.getItem('token');
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -116,17 +145,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [isLoading, setIsLoading] = useState(true);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   const persistOfflineSession = (sessionUser: User) => {
-    const offlineToken = sessionUser.id.startsWith('offline') ? `offline-${sessionUser.role}` : `offline-${sessionUser.role}`;
+    const offlineToken = sessionUser.id.startsWith('offline') ? sessionUser.id : `offline-${sessionUser.role}`;
     localStorage.setItem('token', offlineToken);
     localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(sessionUser));
     setToken(offlineToken);
     setUser(sessionUser);
+    setIsOfflineMode(true);
   };
 
   const clearOfflineSession = () => {
     localStorage.removeItem(OFFLINE_USER_STORAGE_KEY);
+    setIsOfflineMode(false);
   };
 
   const restoreOfflineUserFromStorage = (): User | null => {
@@ -167,10 +199,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (storedToken) {
         try {
+          if (storedToken.startsWith('offline-')) {
+            const offlineUser = restoreOfflineUserFromStorage();
+            if (offlineUser) {
+              console.log('📴 AuthContext: Offline token detected, restoring user', offlineUser.email);
+              persistOfflineSession(offlineUser);
+              setIsLoading(false);
+              return;
+            }
+          }
+
           const response = await apiClient.get('/auth/me');
           console.log('✅ AuthContext: Token valid for', response.data.user.email);
           setUser(response.data.user);
           setToken(storedToken);
+          setIsOfflineMode(false);
         } catch (error: any) {
           console.error('❌ AuthContext: Token check failed', error);
           const offlineUser = restoreOfflineUserFromStorage();
@@ -205,6 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(userData);
+      setIsOfflineMode(false);
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
@@ -246,6 +290,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(newUser);
+      setIsOfflineMode(false);
       
       toast.success(`Compte créé avec succès ! Bienvenue ${newUser.firstName} !`);
     } catch (error: any) {
@@ -294,7 +339,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading, isOfflineMode }}>
       {children}
     </AuthContext.Provider>
   );
