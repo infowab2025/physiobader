@@ -7,6 +7,7 @@ import ProgramsPage from './pages/ProgramsPage';
 import ContactPage from './pages/ContactPage';
 import LogicielPage from './pages/LogicielPage';
 import Navigation from './components/Navigation';
+import PatientSessionPage from './pages/PatientSessionPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
@@ -27,6 +28,8 @@ function App() {
         return <ContactPage />;
       case 'logiciel':
         return <LogicielPage />;
+      case 'patient':
+        return <PatientSessionPage />;
       default:
         return <HomePage />;
     }

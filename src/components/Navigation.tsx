@@ -17,6 +17,7 @@ export default function Navigation({ currentPage, onNavigate }: NavigationProps)
     { id: 'programs', label: 'Programmes' },
     { id: 'contact', label: 'Contact' },
     { id: 'logiciel', label: 'Logiciel' },
+    { id: 'patient', label: 'Espace patient' },
   ];
 
   const handleNavigate = (page: string) => {
