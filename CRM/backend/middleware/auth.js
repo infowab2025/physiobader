@@ -50,15 +50,17 @@ const auth = async (req, res, next) => {
 };
 
 const authorize = (...roles) => {
+  const normalizedRoles = roles.map((role) => role.toLowerCase());
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ message: 'Authentication required' });
     }
-    
-    if (!roles.includes(req.user.role)) {
+
+    const userRole = (req.user.role || '').toLowerCase();
+    if (!normalizedRoles.includes(userRole)) {
       console.log(`❌ Access denied. User role: ${req.user.role}, Required: ${roles.join(', ')}`);
-      return res.status(403).json({ 
-        message: 'Access denied. Insufficient permissions.' 
+      return res.status(403).json({
+        message: 'Access denied. Insufficient permissions.'
       });
     }
     next();

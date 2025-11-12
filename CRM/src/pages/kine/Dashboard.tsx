@@ -23,6 +23,7 @@ import { KineEquipment } from '../../components/Kine/KineEquipment';
 import { BilanManagement } from '../../components/Bilans/BilanManagement';
 import { KineUnavailability } from '../../components/Kine/KineUnavailability';
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
+import { KineProfile } from '../../components/Kine/KineProfile';
 
 const KineDashboardHome: React.FC = () => {
   const stats = [
@@ -253,8 +254,8 @@ export const KineDashboard: React.FC = () => {
       <Route path="reports" element={<BilanManagement context="kine" />} />
       <Route path="unavailability" element={<KineUnavailability />} />
       <Route path="messages" element={<MessagingCenter context="kine" />} />
-      <Route path="notifications" element={<div>Notifications</div>} />
-      <Route path="profile" element={<div>Mon profil</div>} />
+      <Route path="notifications" element={<NotificationCenter context="kine" />} />
+      <Route path="profile" element={<KineProfile />} />
     </Routes>
   );
 };

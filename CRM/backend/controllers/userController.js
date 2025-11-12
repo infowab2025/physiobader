@@ -1,4 +1,5 @@
 const { validationResult } = require('express-validator');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { normalizePhoneNumber } = require('../utils/phone');
 
@@ -78,33 +79,69 @@ const updateUser = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    // Check permissions
-    if (req.user.role !== 'admin' && req.user._id.toString() !== req.params.id) {
+    const isSelfUpdate = req.user._id.toString() === req.params.id;
+    if (req.user.role !== 'admin' && !isSelfUpdate) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const { nombreDeSeance, pathologies, assignedKine, phone, preferredServices, ...otherFields } = req.body;
-    const updateFields = { ...otherFields };
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const {
+      nombreDeSeance,
+      pathologies,
+      assignedKine,
+      phone,
+      preferredServices,
+      birthDate,
+      currentPassword,
+      newPassword,
+      ...otherFields
+    } = req.body;
+
+    const directFields = ['firstName', 'lastName', 'email', 'specialization', 'medicalHistory', 'gender', 'address', 'city', 'country'];
+    directFields.forEach((field) => {
+      if (otherFields[field] !== undefined) {
+        user[field] = otherFields[field];
+      }
+    });
+
+    if (otherFields.emergencyContact !== undefined) {
+      user.emergencyContact = otherFields.emergencyContact;
+    }
+
+    if (otherFields.commissionRate !== undefined) {
+      const parsedCommission = Number(otherFields.commissionRate);
+      if (Number.isFinite(parsedCommission)) {
+        user.commissionRate = parsedCommission;
+      }
+    }
+
+    if (otherFields.isAvailable !== undefined) {
+      user.isAvailable = Boolean(otherFields.isAvailable);
+    }
 
     if (phone !== undefined) {
       const normalisedPhone = normalizePhoneNumber(phone);
-      updateFields.phone = normalisedPhone || null;
+      user.phone = normalisedPhone || null;
     }
 
     if (nombreDeSeance !== undefined) {
-      updateFields.nombreDeSeance = Number(nombreDeSeance);
+      user.nombreDeSeance = Number(nombreDeSeance);
     }
 
     if (pathologies !== undefined) {
-      updateFields.pathologies = pathologies; 
+      user.pathologies = pathologies;
     }
 
     if (assignedKine !== undefined) {
-      updateFields.assignedKine = assignedKine; 
+      user.assignedKine = assignedKine;
     }
 
-    if (req.body.birthDate !== undefined) {
-      updateFields.birthDate = req.body.birthDate ? new Date(req.body.birthDate) : null;
+    if (birthDate !== undefined) {
+      user.birthDate = birthDate ? new Date(birthDate) : null;
     }
 
     if (preferredServices !== undefined) {
@@ -114,26 +151,43 @@ const updateUser = async (req, res) => {
           ? [preferredServices]
           : [])
         .filter((id) => typeof id === 'string' && id.trim() !== '');
-      updateFields.preferredServices = servicesArray;
+      user.preferredServices = servicesArray;
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { $set: updateFields },
-      { new: true, runValidators: true }
-    ).select('-password');
+    if (newPassword) {
+      if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        return res.status(400).json({ message: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
+      }
 
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+      if (!req.user || (req.user.role !== 'admin' && !isSelfUpdate)) {
+        return res.status(403).json({ message: 'Non autorisé à modifier ce mot de passe.' });
+      }
+
+      if (req.user.role !== 'admin') {
+        if (!currentPassword) {
+          return res.status(400).json({ message: 'Le mot de passe actuel est requis.' });
+        }
+        const isMatch = await user.comparePassword(currentPassword);
+        if (!isMatch) {
+          return res.status(400).json({ message: 'Mot de passe actuel incorrect.' });
+        }
+      }
+
+      const salt = await bcrypt.genSalt(12);
+      user.password = await bcrypt.hash(newPassword, salt);
     }
 
-    res.json({
+    const savedUser = await user.save();
+    const sanitizedUser = savedUser.toObject();
+    delete sanitizedUser.password;
+
+    return res.json({
       message: 'User updated successfully',
-      user
+      user: sanitizedUser,
     });
   } catch (error) {
     console.error('Update user error:', error);
-    res.status(500).json({ message: 'Server error' });
+    return res.status(500).json({ message: 'Server error' });
   }
 };
 
