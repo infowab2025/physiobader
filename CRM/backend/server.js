@@ -326,8 +326,8 @@ async function seedInitialData(options = {}) {
 
     const rooms = [
       {
-        name: 'Salle de Rééducation 1',
-        number: 'R1',
+        name: 'Salle  1',
+        number: 'Etage 1',
         capacity: 2,
         equipment: ['Table de massage premium', 'Appareil d\'électrothérapie'],
         specializations: ['reeducation', 'drainage'],
@@ -343,8 +343,8 @@ async function seedInitialData(options = {}) {
         }
       },
       {
-        name: 'Cabine esthétique',
-        number: 'R2',
+        name: 'Salle 2',
+        number: 'Etage 1',
         capacity: 1,
         equipment: ['HydraFacial'],
         specializations: ['soins_visage'],

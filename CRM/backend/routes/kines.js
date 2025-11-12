@@ -26,6 +26,14 @@ router.route('/')
     body('commissionRate').isFloat({ min: 0, max: 100 }).withMessage('Commission rate must be between 0 and 100'),
   ], createKine);
 
+// Unavailability routes must be declared before dynamic :id
+router.route('/unavailability')
+  .get(auth, authorize('kine', 'admin'), getKineUnavailability)
+  .post(auth, authorize('kine', 'admin'), createKineUnavailability);
+
+router.route('/unavailability/:id')
+  .delete(auth, authorize('kine', 'admin'), deleteKineUnavailability);
+
 router.route('/:id')
   .get(auth, authorize('admin'), getKine)
   .put(auth, authorize('admin'), [
@@ -37,12 +45,5 @@ router.route('/:id')
     body('commissionRate').optional().isFloat({ min: 0, max: 100 }).withMessage('Commission rate must be between 0 and 100'),
   ], updateKine)
   .delete(auth, authorize('admin'), deleteKine);
-
-router.route('/unavailability')
-  .get(auth, authorize('kine', 'admin'), getKineUnavailability)
-  .post(auth, authorize('kine', 'admin'), createKineUnavailability);
-
-router.route('/unavailability/:id')
-  .delete(auth, authorize('kine', 'admin'), deleteKineUnavailability);
 
 module.exports = router;
