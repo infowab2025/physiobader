@@ -15,6 +15,7 @@ import {
   Bell
 } from 'lucide-react';
 import { PatientProfilePage } from '../../components/Patient/PatientProfilePage';
+import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 
 const PatientDashboardHome: React.FC = () => {
   const stats = [
@@ -310,7 +311,7 @@ export const PatientDashboard: React.FC = () => {
     <Routes>
       <Route index element={<PatientDashboardHome />} />
       <Route path="profile" element={<PatientProfilePage />} />
-      <Route path="appointments" element={<div>Mes rendez-vous</div>} />
+      <Route path="appointments" element={<PatientAppointments />} />
       <Route path="progress" element={<div>Ma progression</div>} />
       <Route path="documents" element={<div>Mes documents</div>} />
       <Route path="queue" element={<div>File d'attente</div>} />

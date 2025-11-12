@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   CreditCard, 
   DollarSign, 
@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { apiClient, ApiResponse } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+
+type PaymentStatus = 'pending' | 'completed' | 'failed' | 'refunded';
+const PAYMENT_STATUS_VALUES: PaymentStatus[] = ['pending', 'completed', 'failed', 'refunded'];
 
 interface Payment {
   _id: string;
@@ -48,7 +51,7 @@ interface Payment {
   };
   amount: number;
   method: 'cash' | 'card' | 'transfer' | 'check';
-  status: 'pending' | 'completed' | 'failed' | 'refunded';
+  status: PaymentStatus;
   receiptNumber: string;
   transactionId?: string;
   notes?: string;
@@ -87,6 +90,7 @@ interface PaymentFormData {
   kineId?: string;
   amount: number;
   method: 'cash' | 'card' | 'transfer' | 'check';
+  status: PaymentStatus;
   transactionId?: string;
   notes?: string;
   discount?: number;
@@ -100,10 +104,12 @@ export const PaymentSystem: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [patientSearch, setPatientSearch] = useState('');
   const [paymentForm, setPaymentForm] = useState<PaymentFormData>({
     patientId: '',
     amount: 0,
     method: 'cash',
+    status: 'completed',
     transactionId: '',
     notes: '',
     discount: 0
@@ -115,6 +121,16 @@ export const PaymentSystem: React.FC = () => {
     startDate: '',
     endDate: ''
   });
+
+  const filteredPayments = useMemo(() => {
+    const normalizedSearch = patientSearch.trim().toLowerCase();
+    if (!normalizedSearch) return payments;
+
+    return payments.filter((payment) => {
+      const patientName = `${payment.patient.firstName} ${payment.patient.lastName}`.toLowerCase();
+      return patientName.includes(normalizedSearch);
+    });
+  }, [payments, patientSearch]);
 
   useEffect(() => {
     fetchPayments();
@@ -180,6 +196,7 @@ export const PaymentSystem: React.FC = () => {
       const payload: any = {
         amount: finalAmount,
         method: paymentForm.method,
+        status: paymentForm.status,
         transactionId: paymentForm.transactionId,
         notes: paymentForm.notes,
       };
@@ -202,6 +219,7 @@ export const PaymentSystem: React.FC = () => {
         patientId: '',
         amount: 0,
         method: 'cash',
+        status: 'completed',
         transactionId: '',
         notes: '',
         discount: 0
@@ -212,7 +230,7 @@ export const PaymentSystem: React.FC = () => {
     }
   };
 
-  const updatePaymentStatus = async (paymentId: string, status: string) => {
+  const updatePaymentStatus = async (paymentId: string, status: PaymentStatus) => {
     try {
       await apiClient.put(`payments/${paymentId}`, { status });
       toast.success('Statut mis à jour');
@@ -314,7 +332,26 @@ export const PaymentSystem: React.FC = () => {
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="md:col-span-2">
+            <input
+              type="text"
+              value={patientSearch}
+              onChange={(e) => setPatientSearch(e.target.value)}
+              list="patient-suggestions"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              placeholder="Rechercher un patient"
+            />
+            <datalist id="patient-suggestions">
+              {patients.map((patient) => (
+                <option
+                  key={patient._id}
+                  value={`${patient.firstName} ${patient.lastName}`}
+                />
+              ))}
+            </datalist>
+          </div>
+
           <select
             value={filters.status}
             onChange={(e) => setFilters({ ...filters, status: e.target.value })}
@@ -393,14 +430,14 @@ export const PaymentSystem: React.FC = () => {
                     Chargement...
                   </td>
                 </tr>
-              ) : payments.length === 0 ? (
+              ) : filteredPayments.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                     Aucun paiement trouvé
                   </td>
                 </tr>
               ) : (
-                payments.map((payment) => (
+                filteredPayments.map((payment) => (
                   <tr key={payment._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
@@ -463,32 +500,46 @@ export const PaymentSystem: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => generateReceipt(payment)}
-                          className="text-blue-600 hover:text-blue-900"
-                          title="Télécharger le reçu"
+                      <div className="space-y-2">
+                        <select
+                          value={payment.status}
+                          onChange={(e) => updatePaymentStatus(payment._id, e.target.value as PaymentStatus)}
+                          className="w-full px-2 py-1 border border-gray-200 rounded-md text-xs focus:ring-2 focus:ring-primary-500"
                         >
-                          <Download className="w-4 h-4" />
-                        </button>
-                        {payment.status === 'pending' && (
-                          <>
-                            <button
-                              onClick={() => updatePaymentStatus(payment._id, 'completed')}
-                              className="text-green-600 hover:text-green-900"
-                              title="Marquer comme complété"
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => updatePaymentStatus(payment._id, 'failed')}
-                              className="text-red-600 hover:text-red-900"
-                              title="Marquer comme échoué"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
+                          {PAYMENT_STATUS_VALUES.map((statusOption) => (
+                            <option key={statusOption} value={statusOption}>
+                              {getStatusLabel(statusOption)}
+                            </option>
+                          ))}
+                        </select>
+
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => generateReceipt(payment)}
+                            className="text-blue-600 hover:text-blue-900"
+                            title="Télécharger le reçu"
+                          >
+                            <Download className="w-4 h-4" />
+                          </button>
+                          {payment.status === 'pending' && (
+                            <>
+                              <button
+                                onClick={() => updatePaymentStatus(payment._id, 'completed')}
+                                className="text-green-600 hover:text-green-900"
+                                title="Marquer comme complété"
+                              >
+                                <Check className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => updatePaymentStatus(payment._id, 'failed')}
+                                className="text-red-600 hover:text-red-900"
+                                title="Marquer comme échoué"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -586,6 +637,22 @@ export const PaymentSystem: React.FC = () => {
                   <option value="card">Carte bancaire</option>
                   <option value="transfer">Virement</option>
                   <option value="check">Chèque</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Statut du paiement
+                </label>
+                <select
+                  value={paymentForm.status}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value as PaymentStatus })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="completed">Paiement complété</option>
+                  <option value="pending">En attente</option>
+                  <option value="failed">Échoué</option>
+                  <option value="refunded">Remboursé</option>
                 </select>
               </div>
 
