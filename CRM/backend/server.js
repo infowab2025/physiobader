@@ -35,11 +35,19 @@ if (!SHOULD_SEED_DATABASE) {
 
 const app = express();
 
+if (process.env.NODE_ENV === 'development') {
+  app.use(require('morgan')('dev'));
+}
+
 // Security middleware
-app.use(helmet({
-  crossOriginEmbedderPolicy: false,
-  contentSecurityPolicy: false
-}));
+if (process.env.NODE_ENV !== 'production') {
+  console.log('🧩 Helmet désactivé en mode développement pour plus de rapidité');
+} else {
+  app.use(helmet({
+    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: false
+  }));
+}
 
 // CORS configuration
 app.use(cors({
@@ -74,34 +82,7 @@ app.use(express.urlencoded({ extended: true }));
 // Static files
 app.use('/uploads', express.static('uploads'));
 
-// Request logging middleware
-app.use((req, res, next) => {
-  const oldWrite = res.write;
-  const oldEnd = res.end;
-
-  const chunks = [];
-
-  res.write = (...restArgs) => {
-    chunks.push(Buffer.from(restArgs[0]));
-    oldWrite.apply(res, restArgs);
-  };
-
-  res.end = (...restArgs) => {
-    if (restArgs[0]) {
-      chunks.push(Buffer.from(restArgs[0]));
-    }
-    const body = Buffer.concat(chunks).toString('utf8');
-
-    console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.protocol}://${req.get('host')}${req.originalUrl} - Status: ${res.statusCode} - Response: ${body}`
-    );
-
-    oldEnd.apply(res, restArgs);
-  };
-
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.protocol}://${req.get('host')}${req.originalUrl} - Body: ${JSON.stringify(req.body)}`);
-  next();
-});
+// Lightweight request logging handled by morgan in development
 
 // Database connection with fallback to in-memory MongoDB
 async function connectDatabase() {
@@ -856,10 +837,14 @@ app.listen(PORT, '0.0.0.0', () => {
 });
 
 // Graceful shutdown
-process.on('SIGTERM', () => {
+process.on('SIGTERM', async () => {
   console.log('SIGTERM received, shutting down gracefully');
-  mongoose.connection.close(() => {
+  try {
+    await mongoose.connection.close();
     console.log('MongoDB connection closed');
+  } catch (err) {
+    console.error('Error closing MongoDB connection', err);
+  } finally {
     process.exit(0);
-  });
+  }
 });

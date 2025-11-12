@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "cd backend && NODE_ENV=development npx nodemon server.js",
+    "dev:client": "npm run client",
     "client": "vite",
     "server": "cd backend && npm run dev",
     "build": "vite build",
