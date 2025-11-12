@@ -15,10 +15,9 @@ import {
   AlertTriangle,
   Package
 } from 'lucide-react';
-import { apiClient, useAuth } from '../../contexts/AuthContext';
+import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../../utils/phone';
-import { offlineKines, offlinePatients, offlineServices } from '../../data/offlineClinicData';
 
 const formatPhoneForDisplay = (raw?: string | null) => {
   if (!raw) return '';
@@ -85,7 +84,6 @@ interface ServiceOption {
 }
 
 export const PatientManagement: React.FC = () => {
-  const { isOfflineMode } = useAuth();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [kines, setKines] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
@@ -98,35 +96,12 @@ export const PatientManagement: React.FC = () => {
   const [editingPatientPathologies, setEditingPatientPathologies] = useState<{ name: string; description: string; }[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
-  const [offlineNoticeShown, setOfflineNoticeShown] = useState(false);
-
-  const notifyOfflineFallback = () => {
-    if (!offlineNoticeShown) {
-      toast.success('Mode hors-ligne : données patients chargées localement');
-      setOfflineNoticeShown(true);
-    }
-  };
-
-  const hydrateOfflineData = () => {
-    setPatients(offlinePatients as Patient[]);
-    setKines(offlineKines);
-    setServices(offlineServices);
-    notifyOfflineFallback();
-    setLoading(false);
-  };
-
   useEffect(() => {
-    if (isOfflineMode) {
-      hydrateOfflineData();
-      fetchDoctors();
-      return;
-    }
-
     fetchPatients();
     fetchKines();
     fetchDoctors();
     fetchServices();
-  }, [isOfflineMode]);
+  }, []);
 
   useEffect(() => {
     if (editingPatient) {
@@ -154,33 +129,18 @@ export const PatientManagement: React.FC = () => {
   };
 
   const fetchPatients = async () => {
-    if (isOfflineMode) {
-      hydrateOfflineData();
-      return;
-    }
-
     try {
       setLoading(true);
       const response = await apiClient.get('users?role=patient&limit=1000');
       setPatients(response.data.users || []);
-    } catch (error: any) {
-      if (error?.message === 'Network Error') {
-        hydrateOfflineData();
-      } else {
-        toast.error('Erreur lors du chargement des patients');
-      }
+    } catch (error) {
+      toast.error('Erreur lors du chargement des patients');
     } finally {
       setLoading(false);
     }
   };
 
   const fetchKines = async () => {
-    if (isOfflineMode) {
-      setKines(offlineKines);
-      notifyOfflineFallback();
-      return;
-    }
-
     try {
       const response = await apiClient.get('users/role/kines');
       const candidates = Array.isArray(response.data)
@@ -193,14 +153,9 @@ export const PatientManagement: React.FC = () => {
               ? response.data.users
               : [];
       setKines(candidates);
-    } catch (error: any) {
-      if (error?.message === 'Network Error') {
-        setKines(offlineKines);
-        notifyOfflineFallback();
-      } else {
-        toast.error('Erreur lors du chargement des kinés');
-        setKines([]);
-      }
+    } catch (error) {
+      toast.error('Erreur lors du chargement des kinés');
+      setKines([]);
     }
   };
 
@@ -210,12 +165,6 @@ export const PatientManagement: React.FC = () => {
   };
 
   const fetchServices = async () => {
-    if (isOfflineMode) {
-      setServices(offlineServices);
-      notifyOfflineFallback();
-      return;
-    }
-
     try {
       const response = await apiClient.get('services', { params: { active: 'true' } });
       const list = Array.isArray(response.data)
@@ -226,14 +175,9 @@ export const PatientManagement: React.FC = () => {
           }))
         : [];
       setServices(list);
-    } catch (error: any) {
-      if (error?.message === 'Network Error') {
-        setServices(offlineServices);
-        notifyOfflineFallback();
-      } else {
-        toast.error('Erreur lors du chargement des services');
-        setServices([]);
-      }
+    } catch (error) {
+      toast.error('Erreur lors du chargement des services');
+      setServices([]);
     }
   };
 

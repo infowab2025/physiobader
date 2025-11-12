@@ -62,38 +62,8 @@ interface DashboardStats {
   }>;
 }
 
-const offlineDashboardData: DashboardStats = {
-  totalPatients: 128,
-  activeKines: 6,
-  totalDoctors: 9,
-  monthlyRevenue: 48250,
-  todayAppointments: 18,
-  recentActivities: [
-    {
-      id: 'offline-activity-1',
-      patient: 'Sophie Laurent',
-      kine: 'Ahmed Benali',
-      service: 'Rééducation genou',
-      status: 'completed',
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'offline-activity-2',
-      patient: 'Paul Leroy',
-      kine: 'Sara Alami',
-      service: 'Drainage lymphatique',
-      status: 'scheduled',
-      createdAt: new Date().toISOString()
-    }
-  ],
-  alerts: [
-    { id: 'offline-alert-1', item: 'Gel conducteur', quantity: 2, status: 'critical' },
-    { id: 'offline-alert-2', item: 'Électrodes', quantity: 6, status: 'warning' }
-  ]
-};
-
 const AdminDashboardHome: React.FC = () => {
-  const { apiClient, isOfflineMode } = useAuth();
+  const { apiClient } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,28 +72,17 @@ const AdminDashboardHome: React.FC = () => {
     const fetchStats = async () => {
       try {
         setLoading(true);
-        if (isOfflineMode) {
-          setStats(offlineDashboardData);
-          setError(null);
-          return;
-        }
-
         const response = await apiClient.get('/admin/dashboard');
         setStats(response.data);
       } catch (err: any) {
-        if (isOfflineMode) {
-          setStats(offlineDashboardData);
-          setError(null);
-        } else {
-          setError(err.response?.data?.message || 'Impossible de charger les statistiques');
-        }
+        setError(err.response?.data?.message || 'Impossible de charger les statistiques');
       } finally {
         setLoading(false);
       }
     };
 
     fetchStats();
-  }, [apiClient, isOfflineMode]);
+  }, [apiClient]);
 
   const statCards = useMemo(() => {
     if (!stats) return [];

@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../utils/phone';
-import { offlineUsers } from '../data/offlineUsers';
 
 interface User {
   id: string;
@@ -22,7 +21,6 @@ interface AuthContextType {
   register: (userData: RegisterData) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
-  isOfflineMode: boolean;
 }
 
 interface RegisterData {
@@ -38,10 +36,6 @@ interface RegisterData {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-// Configure axios defaults
-const OFFLINE_MODE_ENABLED = import.meta.env.VITE_ENABLE_OFFLINE_MODE === 'true';
-const OFFLINE_USER_STORAGE_KEY = 'offline-user';
 
 const resolveDefaultApiUrl = () => {
   if (import.meta.env.VITE_API_URL) {
@@ -145,52 +139,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [isLoading, setIsLoading] = useState(true);
-  const [isOfflineMode, setIsOfflineMode] = useState(false);
-
-  const persistOfflineSession = (sessionUser: User) => {
-    const offlineToken = sessionUser.id.startsWith('offline') ? sessionUser.id : `offline-${sessionUser.role}`;
-    localStorage.setItem('token', offlineToken);
-    localStorage.setItem(OFFLINE_USER_STORAGE_KEY, JSON.stringify(sessionUser));
-    setToken(offlineToken);
-    setUser(sessionUser);
-    setIsOfflineMode(true);
-  };
-
-  const clearOfflineSession = () => {
-    localStorage.removeItem(OFFLINE_USER_STORAGE_KEY);
-    setIsOfflineMode(false);
-  };
-
-  const restoreOfflineUserFromStorage = (): User | null => {
-    if (!OFFLINE_MODE_ENABLED) return null;
-    try {
-      const raw = localStorage.getItem(OFFLINE_USER_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as User) : null;
-    } catch (error) {
-      console.error('❌ Failed to parse offline user from storage', error);
-      return null;
-    }
-  };
-
-  const attemptOfflineLogin = (email: string, password: string) => {
-    if (!OFFLINE_MODE_ENABLED) {
-      return false;
-    }
-
-    const match = offlineUsers.find(
-      (offlineUser) => offlineUser.email.toLowerCase() === email.toLowerCase() && offlineUser.password === password
-    );
-
-    if (!match) {
-      return false;
-    }
-
-    const { password: _password, ...rest } = match;
-    const offlineUser: User = { ...rest };
-    persistOfflineSession(offlineUser);
-    toast.success(`Mode hors-ligne activé – bonjour ${offlineUser.firstName} !`);
-    return true;
-  };
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -199,33 +147,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (storedToken) {
         try {
-          if (storedToken.startsWith('offline-')) {
-            const offlineUser = restoreOfflineUserFromStorage();
-            if (offlineUser) {
-              console.log('📴 AuthContext: Offline token detected, restoring user', offlineUser.email);
-              persistOfflineSession(offlineUser);
-              setIsLoading(false);
-              return;
-            }
-          }
-
           const response = await apiClient.get('/auth/me');
           console.log('✅ AuthContext: Token valid for', response.data.user.email);
           setUser(response.data.user);
           setToken(storedToken);
-          setIsOfflineMode(false);
         } catch (error: any) {
           console.error('❌ AuthContext: Token check failed', error);
-          const offlineUser = restoreOfflineUserFromStorage();
-          if (offlineUser) {
-            console.log('📴 AuthContext: Offline session restored for', offlineUser.email);
-            persistOfflineSession(offlineUser);
-          } else {
-            localStorage.removeItem('token');
-            clearOfflineSession();
-            setToken(null);
-            setUser(null);
-          }
+          localStorage.removeItem('token');
+          setToken(null);
+          setUser(null);
         }
       } else {
         console.log('🤷 AuthContext: No token found.');
@@ -248,7 +178,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(userData);
-      setIsOfflineMode(false);
       
       toast.success(`Bienvenue ${userData.firstName} !`);
     } catch (error: any) {
@@ -256,16 +185,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (message === 'Network Error') {
         message = 'API injoignable. Lancez le backend (npm run server) ou vérifiez VITE_API_URL.';
-        const offlineLoggedIn = attemptOfflineLogin(email, password);
-        if (offlineLoggedIn) {
-          setIsLoading(false);
-          return;
-        }
       }
 
       console.error('❌ AuthContext: Login error for', email, error);
       localStorage.removeItem('token');
-      clearOfflineSession();
       setToken(null);
       setUser(null);
 
@@ -290,7 +213,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', newToken);
       setToken(newToken);
       setUser(newUser);
-      setIsOfflineMode(false);
       
       toast.success(`Compte créé avec succès ! Bienvenue ${newUser.firstName} !`);
     } catch (error: any) {
@@ -298,27 +220,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (message === 'Network Error') {
         message = 'API injoignable. Lancez le backend (npm run server) ou vérifiez VITE_API_URL.';
-        if (OFFLINE_MODE_ENABLED) {
-          const offlineUser: User = {
-            id: `offline-${Date.now()}`,
-            firstName: userData.firstName,
-            lastName: userData.lastName,
-            email: userData.email,
-            role: userData.role,
-            phone: userData.phone,
-            specialization: userData.specialization,
-            commissionRate: userData.commissionRate
-          };
-          persistOfflineSession(offlineUser);
-          toast.success(`Compte hors-ligne créé pour ${offlineUser.firstName}`);
-          setIsLoading(false);
-          return;
-        }
       }
 
       console.error('❌ AuthContext: Register error for', userData.email, error);
       localStorage.removeItem('token');
-      clearOfflineSession();
       setToken(null);
       setUser(null);
       
@@ -332,14 +237,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     console.log('👋 AuthContext: Logout for', user?.email);
     localStorage.removeItem('token');
-    clearOfflineSession();
     setToken(null);
     setUser(null);
     toast.success('Déconnexion réussie');
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading, isOfflineMode }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );
