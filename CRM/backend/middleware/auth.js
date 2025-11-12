@@ -49,19 +49,16 @@ const auth = async (req, res, next) => {
   }
 };
 
+const normalizeRole = (value) => String(value || '').trim().toLowerCase();
+
 const authorize = (...roles) => {
-  const normalizedRoles = roles.map((role) => {
-    if (typeof role === 'string') {
-      return role.toLowerCase();
-    }
-    return String(role || '').toLowerCase();
-  });
+  const normalizedRoles = roles.map((role) => normalizeRole(role));
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const userRole = (req.user.role || '').toLowerCase();
+    const userRole = normalizeRole(req.user.role);
     if (!normalizedRoles.includes(userRole)) {
       console.log(`❌ Access denied. User role: ${req.user.role}, Required: ${roles.join(', ')}`);
       return res.status(403).json({

@@ -27,7 +27,8 @@ import {
   User,
   Upload,
   X,
-  AlertTriangle
+  AlertTriangle,
+  Trophy
 } from 'lucide-react';import logo from '../../public/imagephysio.png';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -60,6 +61,7 @@ const kineMenuItems = [
   { icon: FileText, label: 'Bilans', path: '/kine/reports' },
   { icon: Clock, label: 'Indisponibilités', path: '/kine/unavailability' },
   { icon: MessageSquare, label: 'Messages', path: '/kine/messages' },
+  { icon: Trophy, label: 'Progressions', path: '/kine/progress' },
   { icon: Bell, label: 'Notifications', path: '/kine/notifications' },
   { icon: Settings, label: 'Profil', path: '/kine/profile' },
 ];
