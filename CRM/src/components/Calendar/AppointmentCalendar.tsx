@@ -128,11 +128,17 @@ export const AppointmentCalendar: React.FC = () => {
     fetchAppointments();
   }, [currentDate, view, refetchAppointments]);
 
+  const selectedEventId = selectedEvent?._id || '';
+
   useEffect(() => {
-    if (showCreateModal || showEditModal) {
-      fetchModalData();
+    if (!showCreateModal && !showEditModal) {
+      return;
     }
-  }, [showCreateModal, showEditModal]);
+    if (showEditModal && !selectedEventId) {
+      return;
+    }
+    fetchModalData();
+  }, [showCreateModal, showEditModal, selectedEventId, isKine, user?._id]);
 
   useEffect(() => {
     if (isKine && user?._id) {
@@ -195,9 +201,33 @@ export const AppointmentCalendar: React.FC = () => {
     }
   };
 
+  const fetchAppointmentDetails = async (appointmentId: string) => {
+    try {
+      const response = await apiClient.get(`appointments/${appointmentId}`);
+      const details = response.data?.appointment || response.data?.data || response.data;
+      if (!details) return;
+      setSelectedEvent((prev) => {
+        if (!prev || prev._id !== appointmentId) return prev;
+        return {
+          ...prev,
+          patient: details.patient || prev.patient,
+          kine: details.kine || prev.kine,
+          service: details.service || prev.service,
+          room: details.room || prev.room,
+          equipment: details.equipment || prev.equipment,
+          status: details.status || prev.status,
+          notes: details.notes || prev.notes
+        };
+      });
+    } catch (error) {
+      console.error('Appointment detail load error:', error);
+    }
+  };
+
   const handleEventClick = (event: CalendarEvent) => {
     setSelectedEvent(event);
     setShowEditModal(true);
+    fetchAppointmentDetails(event._id);
   };
 
   const handleCreateAppointment = async (e: React.FormEvent) => {
