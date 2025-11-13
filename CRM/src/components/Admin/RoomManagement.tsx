@@ -66,16 +66,6 @@ const specializationLabels = {
   drainage: 'Drainage Lymphatique'
 };
 
-const dayLabels = {
-  monday: 'Lundi',
-  tuesday: 'Mardi',
-  wednesday: 'Mercredi',
-  thursday: 'Jeudi',
-  friday: 'Vendredi',
-  saturday: 'Samedi',
-  sunday: 'Dimanche'
-};
-
 const defaultScheduleTemplate: Room['schedule'] = {
   monday: { start: '08:00', end: '18:00', isOpen: true },
   tuesday: { start: '08:00', end: '18:00', isOpen: true },
@@ -287,7 +277,9 @@ export const RoomManagement: React.FC = () => {
                     <h3 className="text-lg font-semibold text-secondary-900">
                       {room.name}
                     </h3>
-                    <p className="text-sm text-secondary-500">Salle {room.number}</p>
+                    {room.number && room.number.toLowerCase() !== room.name.toLowerCase() && (
+                      <p className="text-sm text-secondary-500">Salle {room.number}</p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center space-x-1">
@@ -334,7 +326,7 @@ export const RoomManagement: React.FC = () => {
                 {room.equipment.length > 0 && (
                   <div className="text-sm">
                     <span className="text-gray-500">Équipements:</span>
-                    <div className="text-xs text-secondary-600 mt-1">
+                    <div className="text-xs text-secondary-600 mt-1 whitespace-pre-line">
                       {room.equipment.join(', ')}
                     </div>
                   </div>
@@ -343,7 +335,7 @@ export const RoomManagement: React.FC = () => {
               
               <div className="flex items-center space-x-2">
                 <button
-                  onClick={() => setEditingRoom(room)}
+                  onClick={() => openEditModal(room)}
                   className="flex-1 flex items-center justify-center space-x-1 bg-primary-50 text-primary-600 py-2 rounded-lg hover:bg-primary-100 transition-colors"
                 >
                   <Edit className="w-4 h-4" />
@@ -410,23 +402,14 @@ interface RoomFormProps {
 }
 
 const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onSubmit, submitLabel, onCancel }) => {
-  const addEquipmentField = () => {
-    setFormState((prev) => ({ ...prev, equipment: [...prev.equipment, ''] }));
-  };
+  const equipmentText = useMemo(() => formState.equipment.join('\n'), [formState.equipment]);
 
-  const updateEquipmentField = (index: number, value: string) => {
-    setFormState((prev) => {
-      const next = [...prev.equipment];
-      next[index] = value;
-      return { ...prev, equipment: next };
-    });
-  };
-
-  const removeEquipmentField = (index: number) => {
-    setFormState((prev) => {
-      const next = prev.equipment.filter((_, i) => i !== index);
-      return { ...prev, equipment: next.length ? next : [''] };
-    });
+  const handleEquipmentChange = (value: string) => {
+    const entries = value
+      .split(/\r?\n|,/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    setFormState((prev) => ({ ...prev, equipment: entries.length ? entries : [''] }));
   };
 
   const toggleSpecialization = (key: string, checked: boolean) => {
@@ -444,23 +427,6 @@ const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onS
       assignedKines: checked
         ? [...prev.assignedKines, kineId]
         : prev.assignedKines.filter((id) => id !== kineId)
-    }));
-  };
-
-  const updateScheduleField = (
-    day: keyof Room['schedule'],
-    field: 'start' | 'end' | 'isOpen',
-    value: string | boolean
-  ) => {
-    setFormState((prev) => ({
-      ...prev,
-      schedule: {
-        ...prev.schedule,
-        [day]: {
-          ...prev.schedule[day],
-          [field]: value
-        }
-      }
     }));
   };
 
@@ -556,79 +522,14 @@ const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onS
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Équipements</label>
-        <div className="space-y-2">
-          {formState.equipment.map((equipment, index) => (
-            <div key={`${equipment}-${index}`} className="flex items-center space-x-2">
-              <input
-                type="text"
-                value={equipment}
-                onChange={(e) => updateEquipmentField(index, e.target.value)}
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                placeholder="Nom de l'équipement"
-              />
-              <button
-                type="button"
-                onClick={() => removeEquipmentField(index)}
-                className="text-red-600 hover:text-red-800"
-                disabled={formState.equipment.length === 1}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={addEquipmentField}
-            className="text-primary-600 hover:text-primary-800 text-sm"
-          >
-            + Ajouter un équipement
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Horaires</label>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {Object.entries(formState.schedule).map(([day, config]) => (
-            <div key={day} className="border border-gray-200 rounded-lg p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-secondary-900">{dayLabels[day as keyof typeof dayLabels]}</span>
-                <label className="flex items-center space-x-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={!!config.isOpen}
-                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'isOpen', e.target.checked)}
-                    className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                  />
-                  <span>{config.isOpen ? 'Ouvert' : 'Fermé'}</span>
-                </label>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <label className="text-gray-500">Début</label>
-                  <input
-                    type="time"
-                    value={config.start || ''}
-                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'start', e.target.value)}
-                    className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-1"
-                    disabled={!config.isOpen}
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-500">Fin</label>
-                  <input
-                    type="time"
-                    value={config.end || ''}
-                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'end', e.target.value)}
-                    className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-1"
-                    disabled={!config.isOpen}
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Équipements (une ligne par élément)</label>
+        <textarea
+          value={equipmentText}
+          onChange={(e) => handleEquipmentChange(e.target.value)}
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500"
+          rows={4}
+          placeholder="Table de massage\nPressothérapie"
+        />
       </div>
 
       <div className="flex space-x-3 pt-2">
