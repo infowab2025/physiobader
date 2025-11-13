@@ -17,6 +17,8 @@ import {
 import { PatientProfilePage } from '../../components/Patient/PatientProfilePage';
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 import { PatientAppointments } from '../../components/Patient/PatientAppointments';
+import { PatientProgressPage } from '../../components/Patient/PatientProgressPage';
+import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 
 const PatientDashboardHome: React.FC = () => {
   const stats = [
@@ -313,7 +315,7 @@ export const PatientDashboard: React.FC = () => {
       <Route index element={<PatientDashboardHome />} />
       <Route path="profile" element={<PatientProfilePage />} />
       <Route path="appointments" element={<PatientAppointments />} />
-      <Route path="progress" element={<div>Ma progression</div>} />
+      <Route path="progress" element={<PatientProgressPage />} />
       <Route path="documents" element={<div>Mes documents</div>} />
       <Route path="queue" element={<div>File d'attente</div>} />
       <Route path="downloads" element={<div>Téléchargements</div>} />

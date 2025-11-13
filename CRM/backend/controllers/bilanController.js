@@ -157,7 +157,9 @@ const listSessionBilans = async (req, res) => {
       query.kine = req.query.kineId;
     }
 
-    if (req.query.patientId && isValidObjectId(req.query.patientId)) {
+    if (req.user.role === 'patient') {
+      query.patient = req.user._id;
+    } else if (req.query.patientId && isValidObjectId(req.query.patientId)) {
       query.patient = req.query.patientId;
     }
 

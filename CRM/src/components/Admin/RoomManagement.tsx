@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Home, 
   Plus, 
@@ -45,6 +45,17 @@ interface Kine {
   specialization: string;
 }
 
+interface RoomFormState {
+  name: string;
+  number: string;
+  capacity: number;
+  equipment: string[];
+  specializations: string[];
+  assignedKines: string[];
+  schedule: Room['schedule'];
+  isActive: boolean;
+}
+
 const specializationLabels = {
   reeducation: 'Rééducation',
   amincissement: 'Amincissement',
@@ -65,6 +76,63 @@ const dayLabels = {
   sunday: 'Dimanche'
 };
 
+const defaultScheduleTemplate: Room['schedule'] = {
+  monday: { start: '08:00', end: '18:00', isOpen: true },
+  tuesday: { start: '08:00', end: '18:00', isOpen: true },
+  wednesday: { start: '08:00', end: '18:00', isOpen: true },
+  thursday: { start: '08:00', end: '18:00', isOpen: true },
+  friday: { start: '08:00', end: '18:00', isOpen: true },
+  saturday: { start: '09:00', end: '17:00', isOpen: true },
+  sunday: { start: '10:00', end: '16:00', isOpen: false }
+};
+
+const cloneSchedule = (source?: Room['schedule']): Room['schedule'] => {
+  const base = source || defaultScheduleTemplate;
+  return Object.keys(defaultScheduleTemplate).reduce((acc, day) => {
+    const defaults = defaultScheduleTemplate[day as keyof Room['schedule']];
+    const value = base?.[day as keyof Room['schedule']];
+    acc[day as keyof Room['schedule']] = {
+      start: value?.start || defaults.start,
+      end: value?.end || defaults.end,
+      isOpen: value?.isOpen ?? defaults.isOpen
+    };
+    return acc;
+  }, {} as Room['schedule']);
+};
+
+const createEmptyRoomForm = (): RoomFormState => ({
+  name: '',
+  number: '',
+  capacity: 1,
+  equipment: [''],
+  specializations: [],
+  assignedKines: [],
+  schedule: cloneSchedule(),
+  isActive: true
+});
+
+const mapRoomToForm = (room: Room): RoomFormState => ({
+  name: room.name || '',
+  number: room.number || '',
+  capacity: room.capacity || 1,
+  equipment: room.equipment?.length ? [...room.equipment] : [''],
+  specializations: room.specializations || [],
+  assignedKines: room.assignedKines?.map((kine) => kine._id) || [],
+  schedule: cloneSchedule(room.schedule),
+  isActive: room.isActive ?? true
+});
+
+const buildRoomPayload = (form: RoomFormState) => ({
+  name: form.name.trim(),
+  number: form.number.trim(),
+  capacity: form.capacity,
+  equipment: form.equipment.map((eq) => eq.trim()).filter(Boolean),
+  specializations: form.specializations,
+  assignedKines: form.assignedKines,
+  schedule: form.schedule,
+  isActive: form.isActive
+});
+
 export const RoomManagement: React.FC = () => {
   const { apiClient } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -73,24 +141,8 @@ export const RoomManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
-
-  const [newRoom, setNewRoom] = useState({
-    name: '',
-    number: '',
-    capacity: 1,
-    equipment: [''],
-    specializations: [],
-    assignedKines: [],
-    schedule: {
-      monday: { start: '08:00', end: '18:00', isOpen: true },
-      tuesday: { start: '08:00', end: '18:00', isOpen: true },
-      wednesday: { start: '08:00', end: '18:00', isOpen: true },
-      thursday: { start: '08:00', end: '18:00', isOpen: true },
-      friday: { start: '08:00', end: '18:00', isOpen: true },
-      saturday: { start: '09:00', end: '17:00', isOpen: true },
-      sunday: { start: '10:00', end: '16:00', isOpen: false }
-    }
-  });
+  const [newRoom, setNewRoom] = useState<RoomFormState>(createEmptyRoomForm());
+  const [editRoomForm, setEditRoomForm] = useState<RoomFormState>(createEmptyRoomForm());
 
   useEffect(() => {
     fetchRooms();
@@ -101,16 +153,8 @@ export const RoomManagement: React.FC = () => {
     try {
       setLoading(true);
       const response = await apiClient.get('rooms');
-      let filteredRooms = Array.isArray(response.data) ? response.data : [];
-      
-      if (searchTerm) {
-        filteredRooms = filteredRooms.filter((room: Room) =>
-          room.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          room.number.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-      }
-      
-      setRooms(filteredRooms);
+      const payload = Array.isArray(response.data) ? response.data : response.data?.rooms || [];
+      setRooms(payload);
     } catch (error) {
       toast.error('Erreur lors du chargement des salles');
     } finally {
@@ -121,7 +165,8 @@ export const RoomManagement: React.FC = () => {
   const fetchKines = async () => {
     try {
       const response = await apiClient.get('users/role/kines');
-      setKines(Array.isArray(response.data) ? response.data : []);
+      const payload = response.data?.data || response.data?.kines || response.data || [];
+      setKines(Array.isArray(payload) ? payload : []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
     }
@@ -134,11 +179,7 @@ export const RoomManagement: React.FC = () => {
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const roomData = {
-        ...newRoom,
-        equipment: newRoom.equipment.filter(eq => eq.trim() !== '')
-      };
-      
+      const roomData = buildRoomPayload(newRoom);
       await apiClient.post('rooms', roomData);
       toast.success('Salle créée avec succès');
       setShowCreateModal(false);
@@ -146,17 +187,6 @@ export const RoomManagement: React.FC = () => {
       fetchRooms();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Erreur lors de la création');
-    }
-  };
-
-  const handleUpdateRoom = async (roomId: string, updates: Partial<Room>) => {
-    try {
-      await apiClient.put(`rooms/${roomId}`, updates);
-      toast.success('Salle mise à jour');
-      setEditingRoom(null);
-      fetchRooms();
-    } catch (error) {
-      toast.error('Erreur lors de la mise à jour');
     }
   };
 
@@ -173,39 +203,40 @@ export const RoomManagement: React.FC = () => {
   };
 
   const resetNewRoom = () => {
-    setNewRoom({
-      name: '',
-      number: '',
-      capacity: 1,
-      equipment: [''],
-      specializations: [],
-      assignedKines: [],
-      schedule: {
-        monday: { start: '08:00', end: '18:00', isOpen: true },
-        tuesday: { start: '08:00', end: '18:00', isOpen: true },
-        wednesday: { start: '08:00', end: '18:00', isOpen: true },
-        thursday: { start: '08:00', end: '18:00', isOpen: true },
-        friday: { start: '08:00', end: '18:00', isOpen: true },
-        saturday: { start: '09:00', end: '17:00', isOpen: true },
-        sunday: { start: '10:00', end: '16:00', isOpen: false }
-      }
-    });
+    setNewRoom(createEmptyRoomForm());
   };
 
-  const addEquipment = () => {
-    setNewRoom({ ...newRoom, equipment: [...newRoom.equipment, ''] });
+  const openEditModal = (room: Room) => {
+    setEditingRoom(room);
+    setEditRoomForm(mapRoomToForm(room));
   };
 
-  const updateEquipment = (index: number, value: string) => {
-    const updated = [...newRoom.equipment];
-    updated[index] = value;
-    setNewRoom({ ...newRoom, equipment: updated });
+  const closeEditModal = () => {
+    setEditingRoom(null);
+    setEditRoomForm(createEmptyRoomForm());
   };
 
-  const removeEquipment = (index: number) => {
-    const updated = newRoom.equipment.filter((_, i) => i !== index);
-    setNewRoom({ ...newRoom, equipment: updated });
+  const handleEditRoomSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingRoom) return;
+    try {
+      const payload = buildRoomPayload(editRoomForm);
+      await apiClient.put(`rooms/${editingRoom._id}`, payload);
+      toast.success('Salle mise à jour');
+      closeEditModal();
+      fetchRooms();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
+    }
   };
+
+  const filteredRooms = useMemo(() => {
+    if (!searchTerm.trim()) return rooms;
+    const term = searchTerm.toLowerCase();
+    return rooms.filter((room) =>
+      room.name.toLowerCase().includes(term) || room.number.toLowerCase().includes(term)
+    );
+  }, [rooms, searchTerm]);
 
   return (
     <div className="space-y-6">
@@ -335,167 +366,286 @@ export const RoomManagement: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-semibold mb-4">Créer une nouvelle salle</h2>
-            <form onSubmit={handleCreateRoom} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Nom de la salle
-                  </label>
-                  <input
-                    type="text"
-                    value={newRoom.name}
-                    onChange={(e) => setNewRoom({ ...newRoom, name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Numéro
-                  </label>
-                  <input
-                    type="text"
-                    value={newRoom.number}
-                    onChange={(e) => setNewRoom({ ...newRoom, number: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                    required
-                  />
-                </div>
-              </div>
+            <RoomForm
+              formState={newRoom}
+              setFormState={setNewRoom}
+              kines={kines}
+              onSubmit={handleCreateRoom}
+              submitLabel="Créer"
+              onCancel={() => {
+                setShowCreateModal(false);
+                resetNewRoom();
+              }}
+            />
+          </div>
+        </div>
+      )}
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Capacité
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={newRoom.capacity}
-                  onChange={(e) => setNewRoom({ ...newRoom, capacity: Number(e.target.value) })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Spécialisations
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {Object.entries(specializationLabels).map(([key, label]) => (
-                    <label key={key} className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        checked={newRoom.specializations.includes(key)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setNewRoom({
-                              ...newRoom,
-                              specializations: [...newRoom.specializations, key]
-                            });
-                          } else {
-                            setNewRoom({
-                              ...newRoom,
-                              specializations: newRoom.specializations.filter(s => s !== key)
-                            });
-                          }
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      />
-                      <span className="text-sm">{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Kinés assignés
-                </label>
-                <div className="space-y-2 max-h-32 overflow-y-auto">
-                  {kines.map((kine) => (
-                    <label key={kine._id} className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        checked={newRoom.assignedKines.includes(kine._id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setNewRoom({
-                              ...newRoom,
-                              assignedKines: [...newRoom.assignedKines, kine._id]
-                            });
-                          } else {
-                            setNewRoom({
-                              ...newRoom,
-                              assignedKines: newRoom.assignedKines.filter(k => k !== kine._id)
-                            });
-                          }
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      />
-                      <span className="text-sm">
-                        {kine.firstName} {kine.lastName} - {kine.specialization}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Équipements
-                </label>
-                <div className="space-y-2">
-                  {newRoom.equipment.map((equipment, index) => (
-                    <div key={index} className="flex items-center space-x-2">
-                      <input
-                        type="text"
-                        value={equipment}
-                        onChange={(e) => updateEquipment(index, e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                        placeholder="Nom de l'équipement"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeEquipment(index)}
-                        className="text-red-600 hover:text-red-800"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={addEquipment}
-                    className="text-primary-600 hover:text-primary-800 text-sm"
-                  >
-                    + Ajouter un équipement
-                  </button>
-                </div>
-              </div>
-              
-              <div className="flex space-x-3">
-                <button
-                  type="submit"
-                  className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600 transition-colors"
-                >
-                  Créer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateModal(false);
-                    resetNewRoom();
-                  }}
-                  className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition-colors"
-                >
-                  Annuler
-                </button>
-              </div>
-            </form>
+      {editingRoom && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h2 className="text-lg font-semibold mb-4">Modifier {editingRoom.name}</h2>
+            <RoomForm
+              formState={editRoomForm}
+              setFormState={setEditRoomForm}
+              kines={kines}
+              onSubmit={handleEditRoomSubmit}
+              submitLabel="Enregistrer"
+              onCancel={closeEditModal}
+            />
           </div>
         </div>
       )}
     </div>
+  );
+};
+
+interface RoomFormProps {
+  formState: RoomFormState;
+  setFormState: React.Dispatch<React.SetStateAction<RoomFormState>>;
+  kines: Kine[];
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  submitLabel: string;
+  onCancel: () => void;
+}
+
+const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onSubmit, submitLabel, onCancel }) => {
+  const addEquipmentField = () => {
+    setFormState((prev) => ({ ...prev, equipment: [...prev.equipment, ''] }));
+  };
+
+  const updateEquipmentField = (index: number, value: string) => {
+    setFormState((prev) => {
+      const next = [...prev.equipment];
+      next[index] = value;
+      return { ...prev, equipment: next };
+    });
+  };
+
+  const removeEquipmentField = (index: number) => {
+    setFormState((prev) => {
+      const next = prev.equipment.filter((_, i) => i !== index);
+      return { ...prev, equipment: next.length ? next : [''] };
+    });
+  };
+
+  const toggleSpecialization = (key: string, checked: boolean) => {
+    setFormState((prev) => ({
+      ...prev,
+      specializations: checked
+        ? [...prev.specializations, key]
+        : prev.specializations.filter((spec) => spec !== key)
+    }));
+  };
+
+  const toggleKine = (kineId: string, checked: boolean) => {
+    setFormState((prev) => ({
+      ...prev,
+      assignedKines: checked
+        ? [...prev.assignedKines, kineId]
+        : prev.assignedKines.filter((id) => id !== kineId)
+    }));
+  };
+
+  const updateScheduleField = (
+    day: keyof Room['schedule'],
+    field: 'start' | 'end' | 'isOpen',
+    value: string | boolean
+  ) => {
+    setFormState((prev) => ({
+      ...prev,
+      schedule: {
+        ...prev.schedule,
+        [day]: {
+          ...prev.schedule[day],
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Nom de la salle</label>
+          <input
+            type="text"
+            value={formState.name}
+            onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Numéro</label>
+          <input
+            type="text"
+            value={formState.number}
+            onChange={(e) => setFormState((prev) => ({ ...prev, number: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Capacité</label>
+          <input
+            type="number"
+            min="1"
+            value={formState.capacity}
+            onChange={(e) => setFormState((prev) => ({ ...prev, capacity: Number(e.target.value) }))}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+          />
+        </div>
+        <div className="flex items-center space-x-3">
+          <label className="text-sm font-medium text-gray-700">Statut</label>
+          <label className="flex items-center space-x-2 text-sm text-secondary-700">
+            <input
+              type="checkbox"
+              checked={formState.isActive}
+              onChange={(e) => setFormState((prev) => ({ ...prev, isActive: e.target.checked }))}
+              className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+            />
+            <span>{formState.isActive ? 'Active' : 'Inactive'}</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Spécialisations proposées</label>
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(specializationLabels).map(([key, label]) => (
+            <label key={key} className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                checked={formState.specializations.includes(key)}
+                onChange={(e) => toggleSpecialization(key, e.target.checked)}
+                className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+              />
+              <span className="text-sm">{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Kinés assignés</label>
+        <div className="space-y-2 max-h-32 overflow-y-auto">
+          {kines.length === 0 ? (
+            <p className="text-xs text-gray-400">Aucun kiné disponible</p>
+          ) : (
+            kines.map((kine) => (
+              <label key={kine._id} className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  checked={formState.assignedKines.includes(kine._id)}
+                  onChange={(e) => toggleKine(kine._id, e.target.checked)}
+                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                />
+                <span className="text-sm">
+                  {kine.firstName} {kine.lastName} - {kine.specialization || 'Spécialité'}
+                </span>
+              </label>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Équipements</label>
+        <div className="space-y-2">
+          {formState.equipment.map((equipment, index) => (
+            <div key={`${equipment}-${index}`} className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={equipment}
+                onChange={(e) => updateEquipmentField(index, e.target.value)}
+                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                placeholder="Nom de l'équipement"
+              />
+              <button
+                type="button"
+                onClick={() => removeEquipmentField(index)}
+                className="text-red-600 hover:text-red-800"
+                disabled={formState.equipment.length === 1}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={addEquipmentField}
+            className="text-primary-600 hover:text-primary-800 text-sm"
+          >
+            + Ajouter un équipement
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Horaires</label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {Object.entries(formState.schedule).map(([day, config]) => (
+            <div key={day} className="border border-gray-200 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-secondary-900">{dayLabels[day as keyof typeof dayLabels]}</span>
+                <label className="flex items-center space-x-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={!!config.isOpen}
+                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'isOpen', e.target.checked)}
+                    className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                  />
+                  <span>{config.isOpen ? 'Ouvert' : 'Fermé'}</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <label className="text-gray-500">Début</label>
+                  <input
+                    type="time"
+                    value={config.start || ''}
+                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'start', e.target.value)}
+                    className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-1"
+                    disabled={!config.isOpen}
+                  />
+                </div>
+                <div>
+                  <label className="text-gray-500">Fin</label>
+                  <input
+                    type="time"
+                    value={config.end || ''}
+                    onChange={(e) => updateScheduleField(day as keyof Room['schedule'], 'end', e.target.value)}
+                    className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-1"
+                    disabled={!config.isOpen}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex space-x-3 pt-2">
+        <button
+          type="submit"
+          className="flex-1 bg-primary-500 text-white py-2 rounded-lg hover:bg-primary-600 transition-colors"
+        >
+          {submitLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition-colors"
+        >
+          Annuler
+        </button>
+      </div>
+    </form>
   );
 };
