@@ -14,6 +14,7 @@ const paymentRoutes = require('./routes/payments');
 const sessionRoutes = require('./routes/sessions');
 const reportRoutes = require('./routes/reports');
 const roomRoutes = require('./routes/rooms');
+const kineTrackingRoutes = require('./routes/kineTracking');
 const siteRoutes = require('./routes/site');
 const equipmentRoutes = require('./routes/equipment');
 const kinesRoutes = require('./routes/kines');
@@ -816,6 +817,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/rooms', roomRoutes);
+app.use('/api/kine-tracking', kineTrackingRoutes);
 app.use('/api/site', siteRoutes);
 app.use('/api/notifications', notificationRoutes);
 
