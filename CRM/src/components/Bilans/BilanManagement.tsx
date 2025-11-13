@@ -119,46 +119,131 @@ const wrapText = (text: string, maxLength = 80) => {
   return lines;
 };
 
-const buildPdfDocument = (report: ReportRecord) => {
-  const baseLines = [
-    'Centre PhysioBader',
-    'Bilan rapport kinésithérapie',
-    '-----------------------',
-    `Patient : ${report.patientName}`,
-    `Date : ${formatDate(report.reportDate)}`,
-    `Médecin traitant : ${report.doctorName || 'Non renseigné'}`,
-    `Nombre de séances : ${report.sessionsCount}`,
-    ' ',
-    'Protocoles de suivi :'
-  ];
+const PDF_PAGE_WIDTH = 612;
+const PDF_PAGE_HEIGHT = 792;
+const TABLE_LEFT = 60;
+const TABLE_RIGHT = PDF_PAGE_WIDTH - 60;
+const TABLE_MIDDLE = TABLE_LEFT + 220;
+const LINE_HEIGHT = 14;
+const CELL_PADDING = 10;
 
-  const protocolLines = report.protocols.flatMap((protocol, index) => [
-    `${index + 1}. ${protocol.title}`,
-    ...wrapText(protocol.details, 90),
-    ' '
-  ]);
-
-  const conclusionLines = ['Conclusion :', ...wrapText(report.conclusion, 95)];
-
-  const lines = [...baseLines, ...protocolLines, ...conclusionLines];
-
-  const content = createPdfContentStream(lines);
-  const pdf = assemblePdf(content);
-  return new Blob([pdf], { type: 'application/pdf' });
+const addTextCommand = (
+  commands: string[],
+  text: string,
+  x: number,
+  y: number,
+  size = 12,
+  align: 'left' | 'center' | 'right' = 'left'
+) => {
+  const sanitized = escapePdfText(text);
+  const estimatedWidth = (text.length || 1) * (size * 0.32);
+  let anchorX = x;
+  if (align === 'center') {
+    anchorX = x - estimatedWidth / 2;
+  } else if (align === 'right') {
+    anchorX = x - estimatedWidth;
+  }
+  commands.push(`BT /F1 ${size} Tf ${anchorX.toFixed(2)} ${y.toFixed(2)} Td (${sanitized}) Tj ET`);
 };
 
-const createPdfContentStream = (lines: string[]) => {
-  const commands = ['BT', '/F1 12 Tf', '72 750 Td'];
-  lines.forEach((line, index) => {
-    if (index === 0) {
-      commands.push(`(${escapePdfText(line)}) Tj`);
-      return;
-    }
-    commands.push('0 -18 Td');
-    commands.push(`(${escapePdfText(line)}) Tj`);
+const drawLine = (commands: string[], x1: number, y1: number, x2: number, y2: number) => {
+  commands.push(`${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
+};
+
+const chunkValueForColumn = (value: string, maxChars: number) => {
+  const safeValue = value?.trim() ? value.trim() : 'Non renseigné';
+  const lines = safeValue
+    .split('\n')
+    .flatMap((segment) => wrapText(segment, maxChars))
+    .filter((line) => line.length > 0);
+  return lines.length ? lines : ['Non renseigné'];
+};
+
+const buildPdfDocument = (report: ReportRecord) => {
+  const diagnosis = report.protocols[0]?.title || report.protocols[0]?.details || report.conclusion || 'Non renseigné';
+  const protocolBlock = report.protocols.length
+    ? report.protocols
+        .map((protocol, index) => `${index + 1}. ${protocol.title}${protocol.details ? ` : ${protocol.details}` : ''}`)
+        .join('\n')
+    : 'Non renseigné';
+
+  const rows = [
+    { label: 'Nom et Prénom du patient', value: report.patientName || 'Non renseigné' },
+    { label: 'Médecin traitant', value: report.doctorName || 'Non renseigné' },
+    { label: 'Kiné traitant', value: report.kineName || 'Non renseigné' },
+    { label: 'Diagnostic', value: diagnosis },
+    { label: 'Nombre de séances demandées', value: report.sessionsCount || '—' },
+    { label: 'Protocole suivi', value: protocolBlock },
+    { label: 'Conclusion', value: report.conclusion || 'Non renseignée' }
+  ];
+
+  const commands: string[] = ['0.7 w'];
+  const headerY = PDF_PAGE_HEIGHT - 70;
+  addTextCommand(commands, 'SPORT PHYSIO BDADER', PDF_PAGE_WIDTH / 2, headerY, 18, 'center');
+  addTextCommand(commands, 'BILAN / RAPPORT DE KINÉSITHÉRAPIE', PDF_PAGE_WIDTH / 2, headerY - 22, 12, 'center');
+  drawLine(commands, TABLE_LEFT, headerY - 30, TABLE_RIGHT, headerY - 30);
+  addTextCommand(commands, `Date du rapport : ${formatDate(report.reportDate)}`, TABLE_RIGHT, headerY - 48, 10, 'right');
+
+  const tableTop = headerY - 70;
+  let rowTop = tableTop;
+  drawLine(commands, TABLE_LEFT, tableTop, TABLE_RIGHT, tableTop);
+
+  rows.forEach((row) => {
+    const leftLines = chunkValueForColumn(row.label, 34);
+    const rightLines = chunkValueForColumn(row.value, row.label === 'Conclusion' ? 70 : 52);
+    const lineCount = Math.max(leftLines.length, rightLines.length);
+    const rowHeight = lineCount * LINE_HEIGHT + CELL_PADDING * 2;
+    const rowBottom = rowTop - rowHeight;
+
+    let leftY = rowTop - CELL_PADDING - 4;
+    leftLines.forEach((line) => {
+      addTextCommand(commands, line.toUpperCase(), TABLE_LEFT + 12, leftY, 9);
+      leftY -= LINE_HEIGHT;
+    });
+
+    let rightY = rowTop - CELL_PADDING - 4;
+    rightLines.forEach((line) => {
+      addTextCommand(commands, line, TABLE_MIDDLE + 12, rightY, 11);
+      rightY -= LINE_HEIGHT;
+    });
+
+    drawLine(commands, TABLE_LEFT, rowBottom, TABLE_RIGHT, rowBottom);
+    rowTop = rowBottom;
   });
-  commands.push('ET');
-  return commands.join('\n');
+
+  drawLine(commands, TABLE_LEFT, tableTop, TABLE_LEFT, rowTop);
+  drawLine(commands, TABLE_RIGHT, tableTop, TABLE_RIGHT, rowTop);
+  drawLine(commands, TABLE_MIDDLE, tableTop, TABLE_MIDDLE, rowTop);
+
+  const signatureLineY = Math.max(rowTop - 80, 140);
+  const signatureNameY = signatureLineY + 18;
+  const signatureLabelY = signatureLineY - 14;
+  const signatureWidth = 150;
+
+  const signatureSlots = [
+    { label: 'Kiné traitant', name: report.kineName || 'Kiné traitant', x: TABLE_LEFT },
+    { label: 'Mᵉ Lahcen BENSALEH', name: 'Mᵉ Lahcen BENSALEH', x: TABLE_LEFT + 200 },
+    { label: 'Mᵉ Yassir BAKHALEK', name: 'Mᵉ Yassir BAKHALEK', x: TABLE_LEFT + 380 }
+  ];
+
+  signatureSlots.forEach((slot) => {
+    const centerX = slot.x + signatureWidth / 2;
+    drawLine(commands, slot.x, signatureLineY, slot.x + signatureWidth, signatureLineY);
+    addTextCommand(commands, slot.name, centerX, signatureNameY, 11, 'center');
+    addTextCommand(commands, slot.label, centerX, signatureLabelY, 9, 'center');
+  });
+
+  addTextCommand(
+    commands,
+    'Document généré automatiquement par SPORT PHYSIO BDADER',
+    TABLE_LEFT,
+    signatureLabelY - 30,
+    8
+  );
+
+  const content = commands.join('\n');
+  const pdf = assemblePdf(content);
+  return new Blob([pdf], { type: 'application/pdf' });
 };
 
 const assemblePdf = (contentStream: string) => {
@@ -174,7 +259,7 @@ const assemblePdf = (contentStream: string) => {
 
   addObject('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
   addObject('2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n');
-  addObject('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n');
+  addObject(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_PAGE_WIDTH} ${PDF_PAGE_HEIGHT}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n`);
   addObject(`4 0 obj\n<< /Length ${contentLength} >>\nstream\n${contentStream}\nendstream\nendobj\n`);
   addObject('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
 
