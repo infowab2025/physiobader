@@ -18,7 +18,6 @@ import { PatientProfilePage } from '../../components/Patient/PatientProfilePage'
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 import { PatientProgressPage } from '../../components/Patient/PatientProgressPage';
-import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 
 const PatientDashboardHome: React.FC = () => {
   const stats = [
