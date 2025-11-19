@@ -63,7 +63,11 @@ const resolveDefaultApiUrl = () => {
 
     if (configuredUrl.startsWith('/')) {
       if (typeof window !== 'undefined') {
-        return `${window.location.origin}${configuredUrl}`;
+        const { hostname } = window.location;
+        const isLocalHost = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
+        if (isLocalHost) {
+          return `${window.location.origin}${configuredUrl}`;
+        }
       }
       return `http://localhost:9000${configuredUrl}`;
     }
@@ -73,17 +77,14 @@ const resolveDefaultApiUrl = () => {
 
   if (typeof window !== 'undefined') {
     const { hostname, protocol } = window.location;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:9000/api';
-    }
-
-    if (hostname) {
+    const isLocalHost = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
+    if (isLocalHost) {
       const scheme = protocol === 'https:' ? 'https' : 'http';
       return `${scheme}://${hostname}:9000/api`;
     }
   }
 
-  // Fallback to the public instance used in production deployments
+  // Fallback to the local API used during development
   return 'http://localhost:9000/api';
 };
 
