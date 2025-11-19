@@ -59,8 +59,8 @@ const resolveDefaultApiUrl = () => {
 
   if (typeof window !== 'undefined') {
     const { hostname, protocol } = window.location;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:9000/api';
+    if (hostname === '15.237.107.242' || hostname === '127.0.0.1') {
+      return 'http://15.237.107.242:9000/api';
     }
 
     if (hostname) {
@@ -82,7 +82,7 @@ const parseApiUrl = () => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return new URL(API_URL, window.location.origin);
     }
-    return new URL(API_URL, 'http://localhost:5173');
+    return new URL(API_URL, 'http://15.237.107.242:5173');
   }
 };
 

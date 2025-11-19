@@ -9,7 +9,7 @@ export default defineConfig({
     cors: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:9000',
+        target: 'http://15.237.107.242:9000',
         changeOrigin: true,
         secure: false,
       },

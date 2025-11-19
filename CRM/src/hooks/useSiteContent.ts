@@ -100,7 +100,7 @@ export const useSiteContent = () => {
       setSettings(settingsRes.data);
     } catch (err: any) {
       const message = err.message === 'Network Error'
-        ? 'API injoignable. Assurez-vous que le backend tourne sur http://localhost:9000.'
+        ? 'API injoignable. Assurez-vous que le backend tourne sur http://15.237.107.242:9000.'
         : err.response?.data?.message || 'Erreur lors du chargement';
       setError(message);
       console.error('Erreur lors du chargement des données du site:', err);
