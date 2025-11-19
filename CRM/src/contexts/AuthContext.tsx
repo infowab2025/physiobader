@@ -62,18 +62,9 @@ const resolveDefaultApiUrl = () => {
     }
 
     if (configuredUrl.startsWith('/')) {
-      const isBrowser = typeof window !== 'undefined';
-      const port = isBrowser ? window.location.port : '';
-      const hostname = isBrowser ? window.location.hostname : '';
-      const isLocalHost = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
-      const isDevPort = port && !['80', '443'].includes(port);
-
-      // Keep relative URLs only for local/dev servers where the Vite proxy can handle /api
-      if (isBrowser && (isLocalHost || isDevPort)) {
+      if (typeof window !== 'undefined') {
         return `${window.location.origin}${configuredUrl}`;
       }
-
-      // Production builds served from nginx/preview don't have the Vite proxy, so point to the public API instead
       return `http://15.237.107.242:9000${configuredUrl}`;
     }
 
