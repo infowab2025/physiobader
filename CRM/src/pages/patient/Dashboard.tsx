@@ -18,6 +18,7 @@ import { PatientProfilePage } from '../../components/Patient/PatientProfilePage'
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 import { PatientProgressPage } from '../../components/Patient/PatientProgressPage';
+import PatientNotificationsPage from '../../components/Patient/PatientNotificationsPage';
 
 const PatientDashboardHome: React.FC = () => {
   const stats = [
@@ -319,7 +320,7 @@ export const PatientDashboard: React.FC = () => {
       <Route path="queue" element={<div>File d'attente</div>} />
       <Route path="downloads" element={<div>Téléchargements</div>} />
       <Route path="messages" element={<MessagingCenter context="patient" />} />
-      <Route path="notifications" element={<div>Notifications</div>} />
+      <Route path="notifications" element={<PatientNotificationsPage />} />
       <Route path="settings" element={<div>Paramètres</div>} />
     </Routes>
   );

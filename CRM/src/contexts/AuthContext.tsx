@@ -70,7 +70,7 @@ const resolveDefaultApiUrl = () => {
   }
 
   // Fallback to the public instance used in production deployments
-  return 'http://54.160.237.169:9000/api';
+  return 'http://15.237.107.242:9000/api';
 };
 
 const API_URL = resolveDefaultApiUrl();

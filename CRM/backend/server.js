@@ -885,7 +885,7 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
   console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
-  console.log(`🌐 Accessible from: http://54.160.237.169:${PORT}/api`);
+  console.log(`🌐 Accessible from: http://15.237.107.242:${PORT}/api`);
   console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
 });
 
