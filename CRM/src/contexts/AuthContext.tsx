@@ -65,7 +65,7 @@ const resolveDefaultApiUrl = () => {
       if (typeof window !== 'undefined') {
         return `${window.location.origin}${configuredUrl}`;
       }
-      return `http://15.237.107.242:9000${configuredUrl}`;
+      return `http://localhost:9000${configuredUrl}`;
     }
 
     return configuredUrl;
@@ -73,8 +73,8 @@ const resolveDefaultApiUrl = () => {
 
   if (typeof window !== 'undefined') {
     const { hostname, protocol } = window.location;
-    if (hostname === '15.237.107.242' || hostname === '127.0.0.1') {
-      return 'http://15.237.107.242:9000/api';
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'http://localhost:9000/api';
     }
 
     if (hostname) {
@@ -84,7 +84,7 @@ const resolveDefaultApiUrl = () => {
   }
 
   // Fallback to the public instance used in production deployments
-  return 'http://15.237.107.242:9000/api';
+  return 'http://localhost:9000/api';
 };
 
 const API_URL = resolveDefaultApiUrl();
@@ -96,7 +96,7 @@ const parseApiUrl = () => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return new URL(API_URL, window.location.origin);
     }
-    return new URL(API_URL, 'http://15.237.107.242:5173');
+    return new URL(API_URL, 'http://localhost:5173');
   }
 };
 
