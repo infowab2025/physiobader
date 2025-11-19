@@ -345,7 +345,7 @@ async function seedInitialData(options = {}) {
       },
       {
         name: 'Salle 2',
-        number: 'Etage 1',
+        number: 'Etage 2',
         capacity: 1,
         equipment: ['HydraFacial'],
         specializations: ['soins_visage'],
