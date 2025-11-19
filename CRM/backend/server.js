@@ -882,7 +882,7 @@ app.use('*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 9000;
-app.listen(PORT, '0.0.0.0', () => { 
+app.listen(PORT, 'localhost', () => { 
   console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
   console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
