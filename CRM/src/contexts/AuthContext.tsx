@@ -63,33 +63,20 @@ const resolveDefaultApiUrl = () => {
 
     if (configuredUrl.startsWith('/')) {
       if (typeof window !== 'undefined') {
-        const { hostname, port, protocol } = window.location;
-        const islocalhost= ['15.237.107.242', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
-        const normalizedPort = port || (protocol === 'https:' ? '443' : '80');
-
-        // Only reuse the current origin when we're already on the backend port (9000)
-        if (islocalhost&& normalizedPort === '9000') {
-          return `${protocol}//${hostname}:${normalizedPort}${configuredUrl}`;
-        }
+        return `${window.location.origin}${configuredUrl}`;
       }
-
-      // Default dev experience -> always talk to the local backend on :9000
-      return `http://15.237.107.242:9000${configuredUrl}`;
+      return `http://localhost:9000${configuredUrl}`;
     }
 
     return configuredUrl;
   }
 
   if (typeof window !== 'undefined') {
-    const { hostname, protocol } = window.location;
-    const islocalhost= ['15.237.107.242', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
-    if (islocalhost) {
-      return 'http://15.237.107.242:9000/api';
-    }
+    return `${window.location.origin.replace(/\/$/, '')}/api`;
   }
 
   // Fallback to the local API used during development
-  return 'http://15.237.107.242:9000/api';
+  return 'http://localhost:9000/api';
 };
 
 const API_URL = resolveDefaultApiUrl();
@@ -101,7 +88,7 @@ const parseApiUrl = () => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return new URL(API_URL, window.location.origin);
     }
-    return new URL(API_URL, 'http://15.237.107.242:5173');
+    return new URL(API_URL, 'http://localhost:5173');
   }
 };
 
