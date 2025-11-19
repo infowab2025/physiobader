@@ -63,12 +63,17 @@ const resolveDefaultApiUrl = () => {
 
     if (configuredUrl.startsWith('/')) {
       if (typeof window !== 'undefined') {
-        const { hostname } = window.location;
+        const { hostname, port, protocol } = window.location;
         const isLocalHost = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
-        if (isLocalHost) {
-          return `${window.location.origin}${configuredUrl}`;
+        const normalizedPort = port || (protocol === 'https:' ? '443' : '80');
+
+        // Only reuse the current origin when we're already on the backend port (9000)
+        if (isLocalHost && normalizedPort === '9000') {
+          return `${protocol}//${hostname}:${normalizedPort}${configuredUrl}`;
         }
       }
+
+      // Default dev experience -> always talk to the local backend on :9000
       return `http://localhost:9000${configuredUrl}`;
     }
 
@@ -79,8 +84,7 @@ const resolveDefaultApiUrl = () => {
     const { hostname, protocol } = window.location;
     const isLocalHost = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname) || hostname.endsWith('.local');
     if (isLocalHost) {
-      const scheme = protocol === 'https:' ? 'https' : 'http';
-      return `${scheme}://${hostname}:9000/api`;
+      return 'http://localhost:9000/api';
     }
   }
 
