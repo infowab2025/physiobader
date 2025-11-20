@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const seedData = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://15.237.107.242:27017/kinecare');
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://51.44.215.145:27017/kinecare');
     console.log('Connected to MongoDB');
 
     // Clear existing data
