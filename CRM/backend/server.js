@@ -126,6 +126,7 @@ const connectPersistentDatabase = async () => {
     }
   }
   await ensureBaselineData();
+  await ensureDefaultAdminAccount();
 };
 
 const connectInMemoryDatabase = async () => {
@@ -156,6 +157,7 @@ const connectInMemoryDatabase = async () => {
     }
   }
   await ensureBaselineData();
+  await ensureDefaultAdminAccount();
 };
 
 // Database connection with automatic fallback to in-memory MongoDB
@@ -646,6 +648,36 @@ async function seedInitialData(options = {}) {
   } catch (error) {
     console.error('❌ Seeding error:', error.message);
     return { status: 'error', message: error.message };
+  }
+}
+
+async function ensureDefaultAdminAccount() {
+  try {
+    const User = require('./models/User');
+    const adminEmail = process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com';
+    const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
+
+    const existingAdmin = await User.findOne({ email: adminEmail });
+    if (existingAdmin) {
+      return { status: 'exists', email: adminEmail };
+    }
+
+    const adminProfile = {
+      firstName: 'Admin',
+      lastName: 'KinéCare',
+      email: adminEmail,
+      password: adminPassword,
+      role: 'admin',
+      phone: '+212661848871'
+    };
+
+    const admin = new User(adminProfile);
+    await admin.save();
+    console.log(`✅ Default admin account created: ${adminEmail}`);
+    return { status: 'created', email: adminEmail };
+  } catch (error) {
+    console.error('⚠️  Unable to ensure default admin account:', error.message || error);
+    return { status: 'error', message: error.message || String(error) };
   }
 }
 
