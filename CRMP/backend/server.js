@@ -52,6 +52,32 @@ if (!SHOULD_SEED_DATABASE) {
 
 const app = express();
 
+const parseTrustProxyValue = (value) => {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const trimmed = String(value).trim();
+  if (/^\d+$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  const normalized = trimmed.toLowerCase();
+  if (['true', '1', 'yes', 'y', 'on'].includes(normalized)) {
+    return true;
+  }
+  if (['false', '0', 'no', 'n', 'off'].includes(normalized)) {
+    return false;
+  }
+  return trimmed;
+};
+
+const trustProxySetting = parseTrustProxyValue(process.env.TRUST_PROXY);
+if (trustProxySetting !== undefined) {
+  app.set('trust proxy', trustProxySetting);
+} else {
+  // Default to trusting the first proxy so dev proxies (Vite, reverse proxies) work out of the box
+  app.set('trust proxy', 1);
+}
+
 if (process.env.NODE_ENV === 'development') {
   app.use(require('morgan')('dev'));
 }
