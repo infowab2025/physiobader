@@ -146,7 +146,9 @@ async function connectDatabase() {
       console.log('✅ MongoDB connected successfully');
 
       if (SHOULD_SEED_DATABASE) {
-        await seedInitialData();
+        if (await shouldSeedOnStartup()) {
+          await seedInitialData();
+        }
       }
       await ensureBaselineData();
       return;
@@ -170,7 +172,9 @@ async function connectDatabase() {
     console.log('⚠️  Using in-memory database - data will not persist between restarts');
 
     if (SHOULD_SEED_DATABASE) {
-      await seedInitialData();
+      if (await shouldSeedOnStartup()) {
+        await seedInitialData();
+      }
     }
     await ensureBaselineData();
   } catch (err) {
@@ -185,6 +189,25 @@ const logSeed = (message, extra = '') => {
     console.log(`🌱 [seed] ${message}:`, extra);
   } else {
     console.log(`🌱 [seed] ${message}`);
+  }
+};
+
+const hasExistingUsers = async () => {
+  const User = require('./models/User');
+  const existingUser = await User.exists({});
+  return Boolean(existingUser);
+};
+
+const shouldSeedOnStartup = async () => {
+  try {
+    if (await hasExistingUsers()) {
+      console.log('📊 Existing users detected - skipping automatic seed');
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('⚠️  Unable to verify existing users before seeding:', error.message);
+    return true;
   }
 };
 
