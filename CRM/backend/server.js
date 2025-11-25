@@ -26,6 +26,7 @@ const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
+const SeedStatus = require('./models/SeedStatus');
 
 const parseBoolean = (value, defaultValue = false) => {
   if (value === undefined || value === null || value === '') {
@@ -46,6 +47,7 @@ const SHOULD_SEED_DATABASE = parseBoolean(process.env.SEED_DATABASE);
 const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA === undefined
   ? true
   : parseBoolean(process.env.ENSURE_BASELINE_DATA, true);
+const INITIAL_SEED_KEY = 'crm-initial-data';
 if (!SHOULD_SEED_DATABASE) {
   console.log('ℹ️  Database seeding disabled (SEED_DATABASE=false). Set to true temporarily if you need demo data.');
 }
@@ -175,6 +177,7 @@ async function seedInitialData(options = {}) {
     const SiteSettings = require('./models/SiteSettings');
     const SiteContent = require('./models/SiteContent');
     const PublicService = require('./models/PublicService');
+    const seedMarkerQuery = { key: INITIAL_SEED_KEY };
 
     if (force) {
       console.log('⚠️  Force seeding enabled -> clearing demo collections');
@@ -187,11 +190,28 @@ async function seedInitialData(options = {}) {
         SiteContent.deleteMany({}),
         PublicService.deleteMany({})
       ]);
+      await SeedStatus.deleteMany(seedMarkerQuery);
     } else {
+      const existingSeedMarker = await SeedStatus.findOne(seedMarkerQuery);
+      if (existingSeedMarker) {
+        console.log('📊 Database already seeded (seed marker present)');
+        return { status: 'skipped', reason: 'already_seeded' };
+      }
+
       // Check if data already exists
       const existingUsers = await User.countDocuments();
       if (existingUsers > 0) {
-        console.log('📊 Database already seeded');
+        console.log('📊 Database already seeded (users found)');
+        await SeedStatus.updateOne(
+          seedMarkerQuery,
+          {
+            $setOnInsert: {
+              seededAt: new Date(),
+              notes: 'auto-detected existing data'
+            }
+          },
+          { upsert: true }
+        );
         return { status: 'skipped', reason: 'already_seeded' };
       }
     }
@@ -549,6 +569,17 @@ async function seedInitialData(options = {}) {
     console.log('👨‍⚕️ Kiné: ahmed@kinecare.com / kine123');
     console.log('🙋 Patient: fatima@example.com / patient123');
     console.log('🌐 Site content and services created');
+
+    await SeedStatus.updateOne(
+      seedMarkerQuery,
+      {
+        $set: {
+          seededAt: new Date(),
+          notes: 'seeded via seedInitialData'
+        }
+      },
+      { upsert: true }
+    );
 
     return { status: 'seeded' };
   } catch (error) {
