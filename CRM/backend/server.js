@@ -47,6 +47,9 @@ const SHOULD_SEED_DATABASE = parseBoolean(process.env.SEED_DATABASE);
 const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA === undefined
   ? true
   : parseBoolean(process.env.ENSURE_BASELINE_DATA, true);
+const ALLOW_IN_MEMORY_FALLBACK = process.env.ALLOW_IN_MEMORY_FALLBACK === undefined
+  ? true
+  : parseBoolean(process.env.ALLOW_IN_MEMORY_FALLBACK, true);
 const INITIAL_SEED_KEY = 'crm-initial-data';
 const BASELINE_SEED_KEY = 'crm-baseline-data';
 if (!SHOULD_SEED_DATABASE) {
@@ -102,59 +105,88 @@ app.use('/uploads', express.static('uploads'));
 
 // Lightweight request logging handled by morgan in development
 
-// Database connection with fallback to in-memory MongoDB
-async function connectDatabase() {
-  try {
-    console.log('🔄 Connecting to database...');
+let inMemoryMongoServer = null;
 
-    if (!USE_IN_MEMORY_DB) {
-      if (!process.env.MONGODB_URI) {
-        throw new Error('MONGODB_URI must be defined to connect to MongoDB');
-      }
+const connectPersistentDatabase = async () => {
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI must be defined to connect to MongoDB');
+  }
 
-      await mongoose.connect(process.env.MONGODB_URI, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true,
-        serverSelectionTimeoutMS: 5000
-      });
+  await mongoose.connect(process.env.MONGODB_URI, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+    serverSelectionTimeoutMS: 5000
+  });
 
-      console.log('✅ MongoDB connected successfully');
+  console.log('✅ MongoDB connected successfully');
 
-      if (SHOULD_SEED_DATABASE) {
-        if (await shouldSeedOnStartup()) {
-          await seedInitialData();
-        }
-      }
-      await ensureBaselineData();
-      return;
+  if (SHOULD_SEED_DATABASE) {
+    if (await shouldSeedOnStartup()) {
+      await seedInitialData();
     }
+  }
+  await ensureBaselineData();
+};
 
-    console.log('⚠️  USE_IN_MEMORY_DB=true -> starting in-memory MongoDB server');
-    const mongod = await MongoMemoryServer.create({
+const connectInMemoryDatabase = async () => {
+  if (!inMemoryMongoServer) {
+    console.log('⚠️  Starting in-memory MongoDB server');
+    inMemoryMongoServer = await MongoMemoryServer.create({
       instance: {
         port: 27017,
         dbName: 'kinecare'
       }
     });
-    const uri = mongod.getUri();
+  } else {
+    console.log('♻️  Reusing existing in-memory MongoDB server');
+  }
 
-    await mongoose.connect(uri, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true
-    });
+  const uri = inMemoryMongoServer.getUri();
+  await mongoose.connect(uri, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+  });
 
-    console.log('✅ MongoDB connected successfully (in-memory)');
-    console.log('⚠️  Using in-memory database - data will not persist between restarts');
+  console.log('✅ MongoDB connected successfully (in-memory)');
+  console.log('⚠️  Using in-memory database - data will not persist between restarts');
 
-    if (SHOULD_SEED_DATABASE) {
-      if (await shouldSeedOnStartup()) {
-        await seedInitialData();
-      }
+  if (SHOULD_SEED_DATABASE) {
+    if (await shouldSeedOnStartup()) {
+      await seedInitialData();
     }
-    await ensureBaselineData();
-  } catch (err) {
-    console.error('❌ MongoDB connection error:', err.message);
-    process.exit(1);
+  }
+  await ensureBaselineData();
+};
+
+// Database connection with automatic fallback to in-memory MongoDB
+async function connectDatabase() {
+  console.log('🔄 Connecting to database...');
+
+  if (USE_IN_MEMORY_DB) {
+    try {
+      await connectInMemoryDatabase();
+      return;
+    } catch (error) {
+      console.error('❌ MongoDB connection error (in-memory):', error.message);
+      process.exit(1);
+    }
+  }
+
+  try {
+    await connectPersistentDatabase();
+  } catch (error) {
+    console.error('❌ MongoDB connection error:', error.message);
+    if (ALLOW_IN_MEMORY_FALLBACK) {
+      console.warn('⚠️  Falling back to in-memory MongoDB (persistent connection failed)');
+      try {
+        await connectInMemoryDatabase();
+      } catch (fallbackError) {
+        console.error('❌ In-memory MongoDB fallback failed:', fallbackError.message);
+        process.exit(1);
+      }
+    } else {
+      process.exit(1);
+    }
   }
 }
 
@@ -175,6 +207,11 @@ const hasExistingUsers = async () => {
 
 const shouldSeedOnStartup = async () => {
   try {
+    const seedMarkerPresent = await SeedStatus.exists({ key: INITIAL_SEED_KEY });
+    if (seedMarkerPresent) {
+      console.log('📊 Seed marker present - skipping automatic seed');
+      return false;
+    }
     if (await hasExistingUsers()) {
       console.log('📊 Existing users detected - skipping automatic seed');
       return false;
@@ -985,6 +1022,11 @@ process.on('SIGTERM', async () => {
   try {
     await mongoose.connection.close();
     console.log('MongoDB connection closed');
+    if (inMemoryMongoServer) {
+      await inMemoryMongoServer.stop();
+      inMemoryMongoServer = null;
+      console.log('In-memory MongoDB server stopped');
+    }
   } catch (err) {
     console.error('Error closing MongoDB connection', err);
   } finally {
