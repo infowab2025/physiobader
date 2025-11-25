@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "NODE_ENV=development nodemon server.js",
-    "seed": "node seedData.js"
+    "seed": "node seedData.js",
+    "seed:init": "node scripts/seedInitialData.js",
+    "seed:init:force": "node scripts/seedInitialData.js --force"
   },
   "dependencies": {
     "axios": "^1.6.8",

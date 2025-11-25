@@ -163,8 +163,8 @@ const logSeed = (message, extra = '') => {
 };
 
 async function seedInitialData(options = {}) {
-  const { force = false } = options;
-  if (!SHOULD_SEED_DATABASE && !force) {
+  const { force = false, allowDisabled = false } = options;
+  if (!SHOULD_SEED_DATABASE && !force && !allowDisabled) {
     console.log('ℹ️  Database seeding disabled (SEED_DATABASE != true)');
     return { status: 'skipped', reason: 'disabled' };
   }
@@ -589,8 +589,8 @@ async function seedInitialData(options = {}) {
 }
 
 async function ensureBaselineData(options = {}) {
-  const { force = false } = options;
-  if (!ENSURE_BASELINE_DATA && !force) {
+  const { force = false, allowDisabled = false } = options;
+  if (!ENSURE_BASELINE_DATA && !force && !allowDisabled) {
     console.log('ℹ️  Baseline data check disabled (ENSURE_BASELINE_DATA=false)');
     return { status: 'skipped', reason: 'disabled' };
   }
@@ -828,17 +828,36 @@ async function ensureBaselineData(options = {}) {
   }
 }
 
-// Initialize database connection
-connectDatabase();
+async function startServer() {
+  mongoose.connection.on('connected', () => {
+    try {
+      startReminderScheduler();
+      verifyTwilioCredentials().catch(() => {});
+    } catch (error) {
+      console.error('Failed to start reminder scheduler:', error.message || error);
+    }
+  });
 
-mongoose.connection.on('connected', () => {
-  try {
-    startReminderScheduler();
-    verifyTwilioCredentials().catch(() => {});
-  } catch (error) {
-    console.error('Failed to start reminder scheduler:', error.message || error);
-  }
-});
+  await connectDatabase();
+
+  const PORT = process.env.PORT || 9000;
+  const server = app.listen(PORT, '0.0.0.0', () => { 
+    console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
+    console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
+    console.log(`🌐 Accessible from: http://15.237.107.242:${PORT}/api`);
+    console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
+  });
+
+  return server;
+}
+
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error('❌ Failed to start server:', error.message || error);
+    process.exit(1);
+  });
+}
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -912,15 +931,6 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: `Route ${req.originalUrl} not found` });
 });
 
-const PORT = process.env.PORT || 9000;
-app.listen(PORT, '0.0.0.0', () => { 
-  console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
-  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
-  console.log(`🌐 Accessible from: http://15.237.107.242:${PORT}/api`);
-  console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
-});
-
 // Graceful shutdown
 process.on('SIGTERM', async () => {
   console.log('SIGTERM received, shutting down gracefully');
@@ -933,3 +943,11 @@ process.on('SIGTERM', async () => {
     process.exit(0);
   }
 });
+
+module.exports = {
+  app,
+  connectDatabase,
+  seedInitialData,
+  ensureBaselineData,
+  startServer
+};
