@@ -44,12 +44,8 @@ const parseBoolean = (value, defaultValue = false) => {
 
 const USE_IN_MEMORY_DB = parseBoolean(process.env.USE_IN_MEMORY_DB);
 const SHOULD_SEED_DATABASE = parseBoolean(process.env.SEED_DATABASE);
-const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA === undefined
-  ? true
-  : parseBoolean(process.env.ENSURE_BASELINE_DATA, true);
-const ALLOW_IN_MEMORY_FALLBACK = process.env.ALLOW_IN_MEMORY_FALLBACK === undefined
-  ? true
-  : parseBoolean(process.env.ALLOW_IN_MEMORY_FALLBACK, true);
+const ENSURE_BASELINE_DATA = parseBoolean(process.env.ENSURE_BASELINE_DATA, false);
+const ALLOW_IN_MEMORY_FALLBACK = parseBoolean(process.env.ALLOW_IN_MEMORY_FALLBACK, false);
 const INITIAL_SEED_KEY = 'crm-initial-data';
 const BASELINE_SEED_KEY = 'crm-baseline-data';
 if (!SHOULD_SEED_DATABASE) {
