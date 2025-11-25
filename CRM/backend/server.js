@@ -48,6 +48,7 @@ const ENSURE_BASELINE_DATA = process.env.ENSURE_BASELINE_DATA === undefined
   ? true
   : parseBoolean(process.env.ENSURE_BASELINE_DATA, true);
 const INITIAL_SEED_KEY = 'crm-initial-data';
+const BASELINE_SEED_KEY = 'crm-baseline-data';
 if (!SHOULD_SEED_DATABASE) {
   console.log('ℹ️  Database seeding disabled (SEED_DATABASE=false). Set to true temporarily if you need demo data.');
 }
@@ -619,6 +620,18 @@ async function ensureBaselineData(options = {}) {
   }
 
   try {
+    const baselineMarkerQuery = { key: BASELINE_SEED_KEY };
+
+    if (force) {
+      await SeedStatus.deleteMany(baselineMarkerQuery);
+    } else {
+      const baselineAlreadyEnsured = await SeedStatus.exists(baselineMarkerQuery);
+      if (baselineAlreadyEnsured) {
+        console.log('ℹ️  Baseline data already ensured (marker present)');
+        return { status: 'skipped', reason: 'baseline_marker_present' };
+      }
+    }
+
     const User = require('./models/User');
     const Service = require('./models/Service');
     const Equipment = require('./models/Equipment');
@@ -844,6 +857,18 @@ async function ensureBaselineData(options = {}) {
     const totalRooms = await Room.countDocuments();
     console.log(`📊 Baseline check complete => users: ${totalUsers}, services: ${totalServices}, equipment: ${totalEquipment}, rooms: ${totalRooms}`);
     console.log(`👤 Admin login: ${(process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com')} / ${(process.env.DEFAULT_ADMIN_PASSWORD || 'admin123')}`);
+
+    await SeedStatus.updateOne(
+      baselineMarkerQuery,
+      {
+        $set: {
+          seededAt: new Date(),
+          notes: 'baseline ensured on startup'
+        }
+      },
+      { upsert: true }
+    );
+
     return { status: 'ensured' };
   } catch (error) {
     console.error('❌ Baseline data verification failed:', error.message || error);
