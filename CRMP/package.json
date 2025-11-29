@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "cd backend && NODE_ENV=development npx nodemon --quiet server.js",
+    "dev:server": "cd backend && NODE_ENV=development node server.js",
     "dev:client": "npm run client",
     "client": "vite",
     "server": "cd backend && npm run dev",

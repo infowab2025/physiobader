@@ -27,7 +27,6 @@ const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
 const app = express();
-let schedulerStarted = false;
 
 const parseTrustProxyValue = (value) => {
   if (value === undefined || value === null || value === '') {
@@ -129,31 +128,14 @@ async function connectDatabase() {
 
 // Server bootstrap
 async function startServer() {
-  mongoose.connection.on('error', (error) => {
-    console.error('⚠️  MongoDB connection issue:', error.message || error);
-  });
-
-  mongoose.connection.on('connected', () => {
-    try {
-      if (!schedulerStarted) {
-        startReminderScheduler();
-        schedulerStarted = true;
-      }
-      verifyTwilioCredentials().catch(() => {});
-    } catch (error) {
-      console.error('Failed to start reminder scheduler:', error.message || error);
-    }
-  });
-
-  mongoose.connection.on('disconnected', () => {
-    console.warn('⚠️  MongoDB disconnected. Attendez le retour du service.');
-  });
-
-  mongoose.connection.on('reconnected', () => {
-    console.log('🔁 MongoDB reconnected');
-  });
-
   await connectDatabase();
+
+  try {
+    startReminderScheduler();
+    verifyTwilioCredentials().catch(() => {});
+  } catch (error) {
+    console.error('Failed to start reminder scheduler:', error.message || error);
+  }
 
   const PORT = process.env.PORT || 9000;
   const server = app.listen(PORT, '0.0.0.0', () => { 
