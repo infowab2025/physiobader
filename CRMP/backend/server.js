@@ -5,7 +5,6 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
-const { MongoMemoryServer } = require('mongodb-memory-server');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const appointmentRoutes = require('./routes/appointments');
@@ -26,8 +25,6 @@ const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
-
-let memoryServer = null;
 
 const app = express();
 
@@ -104,39 +101,11 @@ app.use('/uploads', express.static('uploads'));
 
 // Lightweight request logging handled by morgan in development
 
-const connectPersistentDatabase = async () => {
+async function connectDatabase() {
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI must be defined to connect to MongoDB');
   }
 
-  await mongoose.connect(process.env.MONGODB_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-  });
-
-  console.log('✅ MongoDB connected successfully');
-  console.log('ℹ️  Connected to persistent MongoDB instance');
-};
-
-async function connectMemoryDatabase() {
-  if (!memoryServer) {
-    memoryServer = await MongoMemoryServer.create();
-  }
-
-  const uri = memoryServer.getUri();
-  await mongoose.connect(uri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-  });
-
-  console.log('🧠 MongoDB en mémoire démarré pour le développement');
-}
-
-function shouldUseMemoryDatabase() {
-  return process.env.NODE_ENV !== 'production' && process.env.DISABLE_MEMORY_DB !== 'true';
-}
-
-async function connectDatabase() {
   if (mongoose.connection.readyState === 1) {
     return;
   }
@@ -144,16 +113,16 @@ async function connectDatabase() {
   console.log('🔄 Connecting to database...');
 
   try {
-    await connectPersistentDatabase();
+    await mongoose.connect(process.env.MONGODB_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true
+    });
+
+    console.log('✅ MongoDB connected successfully');
+    console.log('ℹ️  Connected to persistent MongoDB instance');
   } catch (error) {
     console.error('❌ MongoDB connection error:', error.message);
-
-    if (!shouldUseMemoryDatabase()) {
-      throw error;
-    }
-
-    console.log('🧠 Impossible de joindre MongoDB distant. Bascule vers une base en mémoire.');
-    await connectMemoryDatabase();
+    throw error;
   }
 }
 
@@ -260,11 +229,6 @@ process.on('SIGTERM', async () => {
   try {
     await mongoose.connection.close();
     console.log('MongoDB connection closed');
-    if (memoryServer) {
-      await memoryServer.stop();
-      memoryServer = null;
-      console.log('In-memory MongoDB stopped');
-    }
   } catch (err) {
     console.error('Error closing MongoDB connection', err);
   } finally {
