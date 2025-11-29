@@ -25,6 +25,34 @@ const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
+const ensureDefaultAdminAccount = async () => {
+  try {
+    const User = require('./models/User');
+    const adminEmail = (process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com').toLowerCase();
+    const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
+    const adminPhone = process.env.DEFAULT_ADMIN_PHONE || '+212000000000';
+
+    const existingAdmin = await User.findOne({ email: adminEmail });
+    if (existingAdmin) {
+      console.log(`ℹ️  Admin account present (${adminEmail})`);
+      return;
+    }
+
+    const admin = new User({
+      firstName: 'Admin',
+      lastName: 'KinéCare',
+      email: adminEmail,
+      password: adminPassword,
+      role: 'admin',
+      phone: adminPhone
+    });
+
+    await admin.save();
+    console.log(`✅ Default admin account created (${adminEmail})`);
+  } catch (error) {
+    console.error('⚠️  Unable to ensure default admin account:', error.message || error);
+  }
+};
 
 const app = express();
 
@@ -120,6 +148,7 @@ async function connectDatabase() {
 
     console.log('✅ MongoDB connected successfully');
     console.log('ℹ️  Connected to persistent MongoDB instance');
+    await ensureDefaultAdminAccount();
   } catch (error) {
     console.error('❌ MongoDB connection error:', error.message);
     throw error;
