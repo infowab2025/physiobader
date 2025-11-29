@@ -5,17 +5,66 @@ const Service = require('./models/Service');
 const Room = require('./models/Room');
 require('dotenv').config();
 
-const seedData = async () => {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://51.44.215.145:27017/kinecare');
+const DEFAULT_URI = 'mongodb://51.44.215.145:27017/kinecare';
+
+const ensureConnection = async (mongoUri, silent) => {
+  if (mongoose.connection.readyState === 1) {
+    return { connectedHere: false };
+  }
+
+  const uri = mongoUri || process.env.MONGODB_URI || DEFAULT_URI;
+  await mongoose.connect(uri, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+  });
+
+  if (!silent) {
     console.log('Connected to MongoDB');
+  }
 
-    // Clear existing data
-    await User.deleteMany({});
-    await Service.deleteMany({});
-    await Room.deleteMany({});
+  return { connectedHere: true };
+};
 
-    // Create admin user
+const closeConnectionIfNeeded = async (connectedHere, silent) => {
+  if (connectedHere) {
+    await mongoose.connection.close();
+    if (!silent) {
+      console.log('MongoDB connection closed');
+    }
+  }
+};
+
+const seedData = async (options = {}) => {
+  const {
+    dropExisting = true,
+    mongoUri,
+    silent = false
+  } = options;
+
+  const { connectedHere } = await ensureConnection(mongoUri, silent);
+
+  try {
+    if (dropExisting) {
+      await Promise.all([
+        User.deleteMany({}),
+        Service.deleteMany({}),
+        Room.deleteMany({})
+      ]);
+    } else {
+      const existingDocuments = await Promise.all([
+        User.exists({}),
+        Service.exists({}),
+        Room.exists({})
+      ]);
+
+      if (existingDocuments.some(Boolean)) {
+        if (!silent) {
+          console.log('Seed skipped: collections already contain data (dropExisting=false)');
+        }
+        return { skipped: true };
+      }
+    }
+
     const adminPassword = await bcrypt.hash('admin123', 12);
     const admin = await User.create({
       firstName: 'Admin',
@@ -27,9 +76,8 @@ const seedData = async () => {
       isActive: true
     });
 
-    // Create kinésithérapeutes
     const kinePassword = await bcrypt.hash('kine123', 12);
-    
+
     const ahmed = await User.create({
       firstName: 'Ahmed',
       lastName: 'Benali',
@@ -56,7 +104,6 @@ const seedData = async () => {
       isAvailable: true
     });
 
-    // Create doctor
     const doctorPassword = await bcrypt.hash('doctor123', 12);
     const doctor = await User.create({
       firstName: 'Doctor',
@@ -70,9 +117,8 @@ const seedData = async () => {
       isActive: true
     });
 
-    // Create patients
     const patientPassword = await bcrypt.hash('patient123', 12);
-    
+
     const patients = await User.insertMany([
       {
         firstName: 'Fatima',
@@ -131,7 +177,6 @@ const seedData = async () => {
       }
     ]);
 
-    // Create rooms
     const createdRooms = await Room.insertMany([
       {
         name: 'Salle de Rééducation 1',
@@ -191,12 +236,11 @@ const seedData = async () => {
       return acc;
     }, {});
 
-    // Create services based on PDF
     const services = await Service.insertMany([
       {
         name: 'Rééducation 1 Membre',
         category: 'reeducation',
-        description: 'Rééducation fonctionnelle d\'un membre (bras ou jambe)',
+        description: "Rééducation fonctionnelle d'un membre (bras ou jambe)",
         price: 150.00,
         priceUnit: 'DH',
         duration: 45,
@@ -270,7 +314,7 @@ const seedData = async () => {
       {
         name: 'Pack Amincissement 3900',
         category: 'amincissement',
-        description: 'Programme complet d\'amincissement (12 séances)',
+        description: "Programme complet d'amincissement (12 séances)",
         price: 3900.00,
         priceUnit: 'DH',
         duration: 60,
@@ -322,6 +366,7 @@ const seedData = async () => {
 
     const rehabService = services.find(service => service.name === 'Rééducation 1 Membre');
     const hydraService = services.find(service => service.name === 'HydraFacial');
+
     if (patients[0] && rehabService) {
       await User.updateOne({ _id: patients[0]._id }, { $set: { preferredServices: [rehabService._id] } });
     }
@@ -329,21 +374,47 @@ const seedData = async () => {
       await User.updateOne({ _id: patients[1]._id }, { $set: { preferredServices: [hydraService._id] } });
     }
 
-    console.log('✅ Seed data created successfully!');
-    console.log(`👤 Admin: admin@kinecare.com / admin123`);
-    console.log(`👨‍⚕️ Kiné Ahmed: ahmed@kinecare.com / kine123`);
-    console.log(`👩‍⚕️ Kiné Sara: sara@kinecare.com / kine123`);
-    console.log(`👨‍⚕️ Doctor: doctor@kinecare.com / doctor123`);
-    console.log(`🙋 Patient: fatima@example.com / patient123`);
-    console.log(`📊 Created ${services.length} services`);
-    console.log(`🏠 Created ${createdRooms.length} rooms`);
-    console.log(`👥 Created ${patients.length} patients`);
+    if (!silent) {
+      console.log('✅ Seed data created successfully!');
+      console.log(`👤 Admin: ${admin.email} / admin123`);
+      console.log(`👨‍⚕️ Kiné Ahmed: ${ahmed.email} / kine123`);
+      console.log(`👩‍⚕️ Kiné Sara: ${sara.email} / kine123`);
+      console.log(`👨‍⚕️ Doctor: ${doctor.email} / doctor123`);
+      console.log(`🙋 Patient: ${patients[0]?.email} / patient123`);
+      console.log(`📊 Created ${services.length} services`);
+      console.log(`🏠 Created ${createdRooms.length} rooms`);
+      console.log(`👥 Created ${patients.length + 4} users au total`);
+    }
 
-    process.exit(0);
+    return {
+      skipped: false,
+      adminEmail: admin.email,
+      usersCreated: patients.length + 4,
+      roomsCreated: createdRooms.length,
+      servicesCreated: services.length
+    };
   } catch (error) {
-    console.error('❌ Seed error:', error);
-    process.exit(1);
+    if (!silent) {
+      console.error('❌ Seed error:', error);
+    }
+    throw error;
+  } finally {
+    await closeConnectionIfNeeded(connectedHere, silent);
   }
 };
 
-seedData();
+if (require.main === module) {
+  seedData()
+    .then((result) => {
+      if (result?.skipped) {
+        console.log('ℹ️  Seed skipped - data already present');
+      }
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error('❌ Seed error:', error);
+      process.exit(1);
+    });
+}
+
+module.exports = { seedData };

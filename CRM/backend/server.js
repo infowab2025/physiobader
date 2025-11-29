@@ -24,6 +24,8 @@ const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
 const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
+const SeedStatus = require('./models/SeedStatus');
+const { seedData } = require('./seedData');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
@@ -43,6 +45,8 @@ const parseBoolean = (value, defaultValue = false) => {
 
 const USE_IN_MEMORY_DB = parseBoolean(process.env.USE_IN_MEMORY_DB);
 const ALLOW_IN_MEMORY_FALLBACK = parseBoolean(process.env.ALLOW_IN_MEMORY_FALLBACK, false);
+const SHOULD_SEED_DATABASE = parseBoolean(process.env.SEED_DATABASE);
+const DATABASE_SEED_KEY = 'initial_seed';
 
 const app = express();
 
@@ -94,6 +98,7 @@ app.use('/uploads', express.static('uploads'));
 // Lightweight request logging handled by morgan in development
 
 let inMemoryMongoServer = null;
+let databaseInitializationPromise = null;
 
 const connectPersistentDatabase = async () => {
   if (!process.env.MONGODB_URI) {
@@ -107,7 +112,6 @@ const connectPersistentDatabase = async () => {
   });
 
   console.log('✅ MongoDB connected successfully');
-
   console.log('ℹ️  Connected to persistent MongoDB instance');
   await ensureDefaultAdminAccount();
 };
@@ -133,7 +137,6 @@ const connectInMemoryDatabase = async () => {
 
   console.log('✅ MongoDB connected successfully (in-memory)');
   console.log('⚠️  Using in-memory database - data will not persist between restarts');
-
   console.log('ℹ️  Connected to temporary in-memory MongoDB instance');
   await ensureDefaultAdminAccount();
 };
@@ -200,6 +203,49 @@ async function ensureDefaultAdminAccount() {
   }
 }
 
+async function performDatabaseInitialization() {
+  if (!SHOULD_SEED_DATABASE) {
+    return { status: 'disabled' };
+  }
+
+  const existingSeed = await SeedStatus.findOne({ key: DATABASE_SEED_KEY });
+  if (existingSeed) {
+    console.log(`ℹ️  Database seed already applied on ${existingSeed.seededAt.toISOString()}`);
+    return { status: 'already_seeded', seededAt: existingSeed.seededAt };
+  }
+
+  const seedResult = await seedData({ dropExisting: false, silent: true });
+  const notes = seedResult?.skipped
+    ? 'Skipped: collections already contained data'
+    : `users=${seedResult?.usersCreated || 0}; rooms=${seedResult?.roomsCreated || 0}; services=${seedResult?.servicesCreated || 0}`;
+
+  await SeedStatus.create({ key: DATABASE_SEED_KEY, notes });
+
+  if (seedResult?.skipped) {
+    console.log('ℹ️  Automatic seed skipped (data already present)');
+    return { status: 'skipped' };
+  }
+
+  console.log('✅ Automatic seed applied');
+  return { status: 'seeded', result: seedResult };
+}
+
+function initializeDatabaseOnce() {
+  if (!SHOULD_SEED_DATABASE) {
+    return Promise.resolve({ status: 'disabled' });
+  }
+
+  if (!databaseInitializationPromise) {
+    databaseInitializationPromise = performDatabaseInitialization().catch((error) => {
+      databaseInitializationPromise = null;
+      console.error('❌ Automatic database initialization failed:', error.message || error);
+      throw error;
+    });
+  }
+
+  return databaseInitializationPromise;
+}
+
 // Server bootstrap
 async function startServer() {
   mongoose.connection.on('connected', () => {
@@ -212,6 +258,7 @@ async function startServer() {
   });
 
   await connectDatabase();
+  await initializeDatabaseOnce();
 
   const PORT = process.env.PORT || 9000;
   const server = app.listen(PORT, '0.0.0.0', () => { 
