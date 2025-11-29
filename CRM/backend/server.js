@@ -31,6 +31,32 @@ let memoryServer = null;
 
 const app = express();
 
+const parseTrustProxyValue = (value) => {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const trimmed = String(value).trim();
+  if (/^\d+$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  const normalized = trimmed.toLowerCase();
+  if (['true', '1', 'yes', 'y', 'on'].includes(normalized)) {
+    return true;
+  }
+  if (['false', '0', 'no', 'n', 'off'].includes(normalized)) {
+    return false;
+  }
+  return trimmed;
+};
+
+const trustProxySetting = parseTrustProxyValue(process.env.TRUST_PROXY);
+if (trustProxySetting !== undefined) {
+  app.set('trust proxy', trustProxySetting);
+} else {
+  // Allow proxy headers (Vite dev server / reverse proxies) so rate limiter can identify clients
+  app.set('trust proxy', 1);
+}
+
 if (process.env.NODE_ENV === 'development') {
   app.use(require('morgan')('dev'));
 }
