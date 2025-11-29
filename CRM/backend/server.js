@@ -82,13 +82,11 @@ const connectPersistentDatabase = async () => {
 
   await mongoose.connect(process.env.MONGODB_URI, {
     useNewUrlParser: true,
-    useUnifiedTopology: true,
-    serverSelectionTimeoutMS: 5000
+    useUnifiedTopology: true
   });
 
   console.log('✅ MongoDB connected successfully');
   console.log('ℹ️  Connected to persistent MongoDB instance');
-  await ensureDefaultAdminAccount();
 };
 
 async function connectDatabase() {
@@ -99,36 +97,6 @@ async function connectDatabase() {
   } catch (error) {
     console.error('❌ MongoDB connection error:', error.message);
     process.exit(1);
-  }
-}
-
-async function ensureDefaultAdminAccount() {
-  try {
-    const User = require('./models/User');
-    const adminEmail = (process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com').toLowerCase();
-    const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
-
-    const existingAdmin = await User.findOne({ email: adminEmail });
-    if (existingAdmin) {
-      console.log(`ℹ️  Admin account present (${adminEmail})`);
-      return { status: 'exists', email: adminEmail };
-    }
-
-    const admin = new User({
-      firstName: 'Admin',
-      lastName: 'KinéCare',
-      email: adminEmail,
-      password: adminPassword,
-      role: 'admin',
-      phone: process.env.DEFAULT_ADMIN_PHONE || '+212000000000'
-    });
-
-    await admin.save();
-    console.log(`✅ Default admin account created (${adminEmail})`);
-    return { status: 'created', email: adminEmail };
-  } catch (error) {
-    console.error('⚠️  Unable to ensure default admin account:', error.message || error);
-    return { status: 'error', message: error.message || String(error) };
   }
 }
 
