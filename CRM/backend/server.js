@@ -26,6 +26,10 @@ const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
+const RETRY_DELAY_MS = Number(process.env.MONGO_RETRY_DELAY_MS || 5000);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let ongoingConnection = null;
+
 const app = express();
 
 if (process.env.NODE_ENV === 'development') {
@@ -90,18 +94,39 @@ const connectPersistentDatabase = async () => {
 };
 
 async function connectDatabase() {
-  console.log('🔄 Connecting to database...');
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
+
+  if (!ongoingConnection) {
+    ongoingConnection = (async () => {
+      while (mongoose.connection.readyState !== 1) {
+        console.log('🔄 Connecting to database...');
+        try {
+          await connectPersistentDatabase();
+        } catch (error) {
+          console.error('❌ MongoDB connection error:', error.message);
+          const delay = Math.max(RETRY_DELAY_MS, 1000);
+          console.log(`⏳ Retrying connection in ${Math.round(delay / 1000)}s...`);
+          await wait(delay);
+        }
+      }
+    })();
+  }
 
   try {
-    await connectPersistentDatabase();
-  } catch (error) {
-    console.error('❌ MongoDB connection error:', error.message);
-    process.exit(1);
+    await ongoingConnection;
+  } finally {
+    ongoingConnection = null;
   }
 }
 
 // Server bootstrap
 async function startServer() {
+  mongoose.connection.on('error', (error) => {
+    console.error('⚠️  MongoDB connection issue:', error.message || error);
+  });
+
   mongoose.connection.on('connected', () => {
     try {
       startReminderScheduler();
@@ -109,6 +134,15 @@ async function startServer() {
     } catch (error) {
       console.error('Failed to start reminder scheduler:', error.message || error);
     }
+  });
+
+  mongoose.connection.on('disconnected', () => {
+    console.warn('⚠️  MongoDB disconnected. Attempting to reconnect...');
+    connectDatabase().catch(() => {});
+  });
+
+  mongoose.connection.on('reconnected', () => {
+    console.log('🔁 MongoDB reconnected');
   });
 
   await connectDatabase();
