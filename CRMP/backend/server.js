@@ -27,6 +27,11 @@ const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
 const app = express();
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const RETRY_DELAY_MS = Math.max(Number(process.env.MONGO_RETRY_DELAY_MS) || 5000, 1000);
+const SERVER_SELECTION_TIMEOUT_MS = Math.max(Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000, 1000);
+let connectionPromise = null;
+let schedulerStarted = false;
 
 const parseTrustProxyValue = (value) => {
   if (value === undefined || value === null || value === '') {
@@ -110,20 +115,37 @@ async function connectDatabase() {
     return;
   }
 
-  console.log('🔄 Connecting to database...');
+  if (!connectionPromise) {
+    const attemptConnection = async () => {
+      while (mongoose.connection.readyState !== 1) {
+        console.log('🔄 Connecting to database...');
+        try {
+          await mongoose.connect(process.env.MONGODB_URI, {
+            useNewUrlParser: true,
+            useUnifiedTopology: true,
+            serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS
+          });
 
-  try {
-    await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true
+          console.log('✅ MongoDB connected successfully');
+          console.log('ℹ️  Connected to persistent MongoDB instance');
+        } catch (error) {
+          console.error('❌ MongoDB connection error:', error.message);
+          const delay = Math.max(RETRY_DELAY_MS, 1000);
+          console.log(`⏳ Nouvelle tentative de connexion dans ${Math.ceil(delay / 1000)}s...`);
+          await wait(delay);
+        }
+      }
+    };
+
+    const promise = attemptConnection();
+    connectionPromise = promise.finally(() => {
+      if (connectionPromise === promise) {
+        connectionPromise = null;
+      }
     });
-
-    console.log('✅ MongoDB connected successfully');
-    console.log('ℹ️  Connected to persistent MongoDB instance');
-  } catch (error) {
-    console.error('❌ MongoDB connection error:', error.message);
-    throw error;
   }
+
+  await connectionPromise;
 }
 
 // Server bootstrap
@@ -134,7 +156,10 @@ async function startServer() {
 
   mongoose.connection.on('connected', () => {
     try {
-      startReminderScheduler();
+      if (!schedulerStarted) {
+        startReminderScheduler();
+        schedulerStarted = true;
+      }
       verifyTwilioCredentials().catch(() => {});
     } catch (error) {
       console.error('Failed to start reminder scheduler:', error.message || error);
@@ -142,7 +167,10 @@ async function startServer() {
   });
 
   mongoose.connection.on('disconnected', () => {
-    console.warn('⚠️  MongoDB disconnected. Attendez le retour du service.');
+    console.warn('⚠️  MongoDB disconnected. Nouvelle tentative de reconnexion...');
+    connectDatabase().catch((error) => {
+      console.error('❌ Échec de la reconnexion à MongoDB:', error.message || error);
+    });
   });
 
   mongoose.connection.on('reconnected', () => {
