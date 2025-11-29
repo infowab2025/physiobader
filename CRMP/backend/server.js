@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
+const { MongoMemoryServer } = require('mongodb-memory-server');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const appointmentRoutes = require('./routes/appointments');
@@ -26,9 +27,7 @@ const bilanRoutes = require('./routes/bilans');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 
-const RETRY_DELAY_MS = Number(process.env.MONGO_RETRY_DELAY_MS || 5000);
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let ongoingConnection = null;
+let memoryServer = null;
 
 const app = express();
 
@@ -119,31 +118,42 @@ const connectPersistentDatabase = async () => {
   console.log('ℹ️  Connected to persistent MongoDB instance');
 };
 
+async function connectMemoryDatabase() {
+  if (!memoryServer) {
+    memoryServer = await MongoMemoryServer.create();
+  }
+
+  const uri = memoryServer.getUri();
+  await mongoose.connect(uri, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+  });
+
+  console.log('🧠 MongoDB en mémoire démarré pour le développement');
+}
+
+function shouldUseMemoryDatabase() {
+  return process.env.NODE_ENV !== 'production' && process.env.DISABLE_MEMORY_DB !== 'true';
+}
+
 async function connectDatabase() {
   if (mongoose.connection.readyState === 1) {
     return;
   }
 
-  if (!ongoingConnection) {
-    ongoingConnection = (async () => {
-      while (mongoose.connection.readyState !== 1) {
-        console.log('🔄 Connecting to database...');
-        try {
-          await connectPersistentDatabase();
-        } catch (error) {
-          console.error('❌ MongoDB connection error:', error.message);
-          const delay = Math.max(RETRY_DELAY_MS, 1000);
-          console.log(`⏳ Retrying connection in ${Math.round(delay / 1000)}s...`);
-          await wait(delay);
-        }
-      }
-    })();
-  }
+  console.log('🔄 Connecting to database...');
 
   try {
-    await ongoingConnection;
-  } finally {
-    ongoingConnection = null;
+    await connectPersistentDatabase();
+  } catch (error) {
+    console.error('❌ MongoDB connection error:', error.message);
+
+    if (!shouldUseMemoryDatabase()) {
+      throw error;
+    }
+
+    console.log('🧠 Impossible de joindre MongoDB distant. Bascule vers une base en mémoire.');
+    await connectMemoryDatabase();
   }
 }
 
@@ -163,8 +173,7 @@ async function startServer() {
   });
 
   mongoose.connection.on('disconnected', () => {
-    console.warn('⚠️  MongoDB disconnected. Attempting to reconnect...');
-    connectDatabase().catch(() => {});
+    console.warn('⚠️  MongoDB disconnected. Attendez le retour du service.');
   });
 
   mongoose.connection.on('reconnected', () => {
@@ -251,6 +260,11 @@ process.on('SIGTERM', async () => {
   try {
     await mongoose.connection.close();
     console.log('MongoDB connection closed');
+    if (memoryServer) {
+      await memoryServer.stop();
+      memoryServer = null;
+      console.log('In-memory MongoDB stopped');
+    }
   } catch (err) {
     console.error('Error closing MongoDB connection', err);
   } finally {
