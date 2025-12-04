@@ -554,6 +554,15 @@ export const KineEquipment: React.FC = () => {
                         : new Date(new Date(activeReservation.startTime).getTime() + activeReservation.durationMinutes * 60_000)
                       ).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                     </p>
+                    {activeByYou && (
+                      <button
+                        onClick={() => handleRelease(item._id)}
+                        className="mt-2 inline-flex items-center text-xs text-primary-700 hover:text-primary-900"
+                      >
+                        <Unlock className="w-3 h-3 mr-1" />
+                        Libérer maintenant
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -687,6 +696,15 @@ export const KineEquipment: React.FC = () => {
                       <span className="text-sm font-semibold text-secondary-900">{formatTimeLeft(activeReservation, now)}</span>
                     </div>
                     <p className="text-xs text-secondary-500 mt-1">Fin prévue {formatReservationWindow(activeReservation)}</p>
+                    {activeByYou && (
+                      <button
+                        onClick={() => handleRoomRelease(room._id)}
+                        className="mt-2 inline-flex items-center text-xs text-primary-700 hover:text-primary-900"
+                      >
+                        <Unlock className="w-3 h-3 mr-1" />
+                        Libérer maintenant
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -738,7 +756,7 @@ export const KineEquipment: React.FC = () => {
                       className="flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg border border-green-200 text-green-700 hover:bg-green-50"
                     >
                       <Unlock className="w-4 h-4 mr-2" />
-                      Terminer
+                      Libérer
                     </button>
                   ) : (
                     <button
