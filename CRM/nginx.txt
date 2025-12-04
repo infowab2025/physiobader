@@ -1,10 +1,10 @@
 server {
     listen 80;
-    server_name 15.237.107.242;
+    server_name 35.233.62.33;
 
     # Client React (Vite)
     location / {
-        proxy_pass http://15.237.107.242:5173;
+        proxy_pass http://35.233.62.33:5173;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -22,7 +22,7 @@ server {
 
     # API Backend
     location /api {
-        proxy_pass http://15.237.107.242:9000;
+        proxy_pass http://35.233.62.33:9000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -44,7 +44,7 @@ server {
 
     # Servir les fichiers statiques du backend
     location /uploads/ {
-        proxy_pass http://15.237.107.242:9000/uploads/;
+        proxy_pass http://35.233.62.33:9000/uploads/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

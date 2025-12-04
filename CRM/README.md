@@ -16,7 +16,7 @@ Fichier `backend/.env` (les valeurs ci-dessous sont des exemples) :
 # Server Configuration
 PORT=9000
 NODE_ENV=production
-MONGODB_URI=mongodb://15.237.107.242:27017/rdvapp
+MONGODB_URI=mongodb://35.233.62.33:27017/rdvapp
 
 # Twilio WhatsApp Configuration
 TWILIO_ACCOUNT_SID=your_twilio_account_sid
@@ -34,7 +34,7 @@ DEFAULT_COUNTRY_CODE=+212
 Front (Vite) : ajouter les variables dans `src/.env` ou `.env.local` si nécessaire :
 
 ```ini
-VITE_API_URL=http://15.237.107.242:9000/api
+VITE_API_URL=http://35.233.62.33:9000/api
 VITE_DEFAULT_COUNTRY_CODE=+212
 ```
 

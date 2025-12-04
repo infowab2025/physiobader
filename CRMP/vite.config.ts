@@ -9,7 +9,7 @@ export default defineConfig({
     cors: true,
     proxy: {
       '/api': {
-        target: 'http://51.44.215.145:9000',
+        target: 'http://35.233.62.33:9000',
         changeOrigin: true,
         secure: false,
       },

@@ -4,7 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import axios from 'axios';
 
-axios.defaults.baseURL = 'http://51.44.215.145:9000/api';
+axios.defaults.baseURL = 'http://35.233.62.33:9000/api';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

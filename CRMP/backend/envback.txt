@@ -3,7 +3,7 @@ PORT=9000
 NODE_ENV=development
 
 # Database Configuration  
-MONGODB_URI=mongodb://51.44.215.145:27017/kinecare2
+MONGODB_URI=mongodb://35.233.62.33:27017/kinecare2
 
 # JWT Secrets
 JWT_SECRET=super_secret_access_key_example_1234567890abcdef
@@ -16,7 +16,7 @@ JWT_REFRESH_EXPIRE=7d
 SESSION_SECRET=your_super_secret_session_key
 
 # CORS Configuration - Autorisez votre domaine
-ALLOWED_ORIGINS=http://51.44.215.145,http://51.44.215.145:5173,http://127.0.0.1:5173
+ALLOWED_ORIGINS=http://35.233.62.33,http://35.233.62.33:5173,http://127.0.0.1:5173
 
 # Cloudinary Configuration
 CLOUDINARY_CLOUD_NAME=dx8u9tcjm

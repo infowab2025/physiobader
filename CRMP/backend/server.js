@@ -103,7 +103,7 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
 // CORS configuration kept lightweight for dev, restrictive for prod
 // CORS configuration
 app.use(cors({
-  origin: ['http://51.44.215.145:5173', 'http://51.44.215.145:5173'],
+  origin: ['http://35.233.62.33:4000', 'http://35.233.62.33:4000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
@@ -171,7 +171,7 @@ async function startServer() {
     console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
     console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
-    console.log(`🌐 Accessible from: http://51.44.215.145:${PORT}/api`);
+    console.log(`🌐 Accessible from: http://35.233.62.33:${PORT}/api`);
     console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
   });
 
