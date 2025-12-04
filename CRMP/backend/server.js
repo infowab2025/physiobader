@@ -96,7 +96,7 @@ if (process.env.NODE_ENV !== 'production') {
 
 // CORS configuration
 app.use(cors({
-  origin: ['http://35.235.247.33:4000', 'http://localhost:4000', 'http://127.0.0.1:4000'],
+  origin: ['http://35.233.62.33:4000', 'http://localhost:4000', 'http://127.0.0.1:4000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
@@ -161,7 +161,7 @@ async function startServer() {
     console.log('🚀 Server CRMP running on port ' + PORT);
     console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
-    console.log(`🌐 Accessible from: http://35.235.247.33:${PORT}/api`);
+    console.log(`🌐 Accessible from: http://35.233.62.33:${PORT}/api`);
     console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
   });
 
