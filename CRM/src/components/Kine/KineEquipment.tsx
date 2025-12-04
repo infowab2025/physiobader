@@ -505,8 +505,11 @@ export const KineEquipment: React.FC = () => {
             const resourceReservations = getReservationsForResource('equipment', item._id);
             const activeReservation = resourceReservations.find((reservation) => reservation.status === 'active');
             const activeByYou = activeReservation?.kineId === user?._id;
-            const occupiedByOther = Boolean(activeReservation && !activeByYou);
-            const reservedByYou = Boolean(activeReservation && activeByYou);
+            const reservedByYou = Boolean(activeByYou || (item.status === 'en utilisation' && item.currentKine?._id === user?._id));
+            const occupiedByOther = Boolean(
+              (!reservedByYou && item.status === 'en utilisation' && item.currentKine && item.currentKine._id !== user?._id) ||
+              (activeReservation && !activeByYou)
+            );
             const scheduledByYou = resourceReservations.filter((reservation) => reservation.kineId === user?._id && reservation.status === 'scheduled');
             const scheduledByOthers = resourceReservations.filter((reservation) => reservation.kineId !== user?._id && reservation.status === 'scheduled');
 
