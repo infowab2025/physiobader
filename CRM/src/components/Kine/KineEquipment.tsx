@@ -546,12 +546,13 @@ export const KineEquipment: React.FC = () => {
             const statusStyle = statusStyles[item.status];
             const resourceReservations = getReservationsForResource('equipment', item._id);
             const activeReservation = resourceReservations.find((reservation) => reservation.status === 'active');
+            const activeByYou = Boolean(activeReservation && activeReservation.kineId === user?._id);
             const usedByYou = Boolean(
-              (activeReservation && activeReservation.kineId === user?._id) ||
+              activeByYou ||
               (item.currentKine && (item.currentKine._id === user?._id || item.currentKine.id === user?._id))
             );
             const occupiedByOther = Boolean(
-              (activeReservation && activeReservation.kineId !== user?._id) ||
+              (activeReservation && !activeByYou) ||
               (!usedByYou && item.status === 'en utilisation' && item.currentKine && item.currentKine._id !== user?._id)
             );
             const reservedByYou = usedByYou;
