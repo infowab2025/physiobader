@@ -206,7 +206,8 @@ export const useResourceReservations = (apiClient: AxiosInstance, kine?: KineUse
       .filter((reservation) =>
         reservation.resourceType === resourceType &&
         reservation.resourceId === resourceId &&
-        reservation.status !== 'cancelled'
+        reservation.status !== 'cancelled' &&
+        reservation.status !== 'completed'
       )
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
   }, [reservations]);

@@ -228,6 +228,11 @@ export const KineEquipment: React.FC = () => {
         await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
         await refreshReservations();
       }
+      setEquipment((prev) => prev.map((equip) => (
+        equip._id === equipmentId
+          ? { ...equip, status: 'disponible', currentKine: null }
+          : equip
+      )));
       toast.success('Matériel libéré');
       await fetchEquipment();
     } catch (error: any) {
@@ -256,6 +261,11 @@ export const KineEquipment: React.FC = () => {
       setRefreshing(true);
       await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
       await refreshReservations();
+      setRooms((prev) => prev.map((room) => (
+        room._id === roomId
+          ? { ...room }
+          : room
+      )));
       toast.success('Salle libérée');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Impossible de libérer cette salle');
@@ -322,7 +332,7 @@ export const KineEquipment: React.FC = () => {
         }
       }
 
-      await createReservation({
+      const reservation = await createReservation({
         resourceId: reservationForm.resourceId,
         resourceType: reservationForm.resourceType,
         durationMinutes: reservationForm.durationMinutes,
@@ -330,6 +340,22 @@ export const KineEquipment: React.FC = () => {
         notes: reservationForm.notes,
       });
       await refreshReservations();
+
+      if (reservationForm.resourceType === 'equipment' && reservationForm.mode === 'now') {
+        setEquipment((prev) => prev.map((equip) => (
+          equip._id === reservation.resourceId
+            ? {
+                ...equip,
+                status: 'en utilisation',
+                currentKine: {
+                  _id: user?._id || '',
+                  firstName: user?.firstName || '',
+                  lastName: user?.lastName || ''
+                }
+              }
+            : equip
+        )));
+      }
 
       toast.success(
         reservationForm.mode === 'now'
