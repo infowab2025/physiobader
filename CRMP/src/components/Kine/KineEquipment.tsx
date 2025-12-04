@@ -758,7 +758,7 @@ export const KineEquipment: React.FC = () => {
                 )}
 
                 <div className="flex flex-wrap gap-3 mt-5">
-                  {activeReservation ? (
+                  {activeByYou ? (
                     <button
                       onClick={() => handleRoomRelease(room._id)}
                       className="flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg border border-green-200 text-green-700 hover:bg-green-50"
