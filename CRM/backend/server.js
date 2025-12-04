@@ -23,8 +23,10 @@ const notificationRoutes = require('./routes/notifications');
 const documentRoutes = require('./routes/documents');
 const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
+const reservationRoutes = require('./routes/reservations');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
+const { startReservationWatcher } = require('./services/reservationWatcher');
 const ensureDefaultAdminAccount = async () => {
   try {
     const User = require('./models/User');
@@ -151,6 +153,7 @@ async function startServer() {
 
   try {
     startReminderScheduler();
+    startReservationWatcher();
     verifyTwilioCredentials().catch(() => {});
   } catch (error) {
     console.error('Failed to start reminder scheduler:', error.message || error);
@@ -189,6 +192,7 @@ app.use('/api/site', siteRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/equipment', equipmentRoutes);
 app.use('/api/kines', kinesRoutes);
+app.use('/api/reservations', reservationRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/documents', documentRoutes);

@@ -56,6 +56,11 @@ interface RoomFormState {
   isActive: boolean;
 }
 
+interface EquipmentOption {
+  _id: string;
+  name: string;
+}
+
 const specializationLabels = {
   reeducation: 'Rééducation',
   amincissement: 'Amincissement',
@@ -127,6 +132,7 @@ export const RoomManagement: React.FC = () => {
   const { apiClient } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [kines, setKines] = useState<Kine[]>([]);
+  const [equipmentOptions, setEquipmentOptions] = useState<EquipmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -137,6 +143,7 @@ export const RoomManagement: React.FC = () => {
   useEffect(() => {
     fetchRooms();
     fetchKines();
+    fetchEquipmentOptions();
   }, []);
 
   const fetchRooms = async () => {
@@ -159,6 +166,26 @@ export const RoomManagement: React.FC = () => {
       setKines(Array.isArray(payload) ? payload : []);
     } catch (error) {
       console.error('Erreur lors du chargement des kinés');
+    }
+  };
+
+  const fetchEquipmentOptions = async () => {
+    try {
+      const response = await apiClient.get('equipment');
+      const payload = Array.isArray(response.data?.data)
+        ? response.data.data
+        : Array.isArray(response.data)
+          ? response.data
+          : [];
+      const normalized = payload
+        .map((item: any) => ({
+          _id: item._id || item.id,
+          name: item.name || 'Équipement'
+        }))
+        .filter((item: EquipmentOption) => item._id && item.name);
+      setEquipmentOptions(normalized);
+    } catch (error) {
+      console.error('Erreur lors du chargement des équipements');
     }
   };
 
@@ -362,6 +389,7 @@ export const RoomManagement: React.FC = () => {
               formState={newRoom}
               setFormState={setNewRoom}
               kines={kines}
+              equipmentOptions={equipmentOptions}
               onSubmit={handleCreateRoom}
               submitLabel="Créer"
               onCancel={() => {
@@ -381,6 +409,7 @@ export const RoomManagement: React.FC = () => {
               formState={editRoomForm}
               setFormState={setEditRoomForm}
               kines={kines}
+              equipmentOptions={equipmentOptions}
               onSubmit={handleEditRoomSubmit}
               submitLabel="Enregistrer"
               onCancel={closeEditModal}
@@ -396,13 +425,15 @@ interface RoomFormProps {
   formState: RoomFormState;
   setFormState: React.Dispatch<React.SetStateAction<RoomFormState>>;
   kines: Kine[];
+  equipmentOptions: EquipmentOption[];
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
   submitLabel: string;
   onCancel: () => void;
 }
 
-const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onSubmit, submitLabel, onCancel }) => {
+const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, equipmentOptions, onSubmit, submitLabel, onCancel }) => {
   const equipmentText = useMemo(() => formState.equipment.join('\n'), [formState.equipment]);
+  const normalizedEquipment = useMemo(() => formState.equipment.filter(Boolean), [formState.equipment]);
 
   const handleEquipmentChange = (value: string) => {
     const entries = value
@@ -410,6 +441,19 @@ const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onS
       .map((item) => item.trim())
       .filter(Boolean);
     setFormState((prev) => ({ ...prev, equipment: entries.length ? entries : [''] }));
+  };
+
+  const toggleEquipmentOption = (name: string, checked: boolean) => {
+    setFormState((prev) => {
+      const current = prev.equipment.filter(Boolean);
+      const updated = checked
+        ? Array.from(new Set([...current, name]))
+        : current.filter((item) => item !== name);
+      return {
+        ...prev,
+        equipment: updated.length ? updated : ['']
+      };
+    });
   };
 
   const toggleSpecialization = (key: string, checked: boolean) => {
@@ -520,6 +564,26 @@ const RoomForm: React.FC<RoomFormProps> = ({ formState, setFormState, kines, onS
           )}
         </div>
       </div>
+
+      {equipmentOptions.length > 0 && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Équipements disponibles</label>
+          <p className="text-xs text-gray-500 mb-2">Sélectionnez rapidement les équipements déjà recensés dans votre stock.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-40 overflow-y-auto border border-gray-200 rounded-lg p-3">
+            {equipmentOptions.map((option) => (
+              <label key={option._id} className="flex items-center space-x-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={normalizedEquipment.includes(option.name)}
+                  onChange={(e) => toggleEquipmentOption(option.name, e.target.checked)}
+                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                />
+                <span>{option.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Équipements (une ligne par élément)</label>
