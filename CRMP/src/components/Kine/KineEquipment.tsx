@@ -212,7 +212,15 @@ export const KineEquipment: React.FC = () => {
   }, [rooms, search]);
 
   const handleRelease = async (equipmentId: string) => {
-    const activeReservation = getActiveReservationForResource('equipment', equipmentId, user?._id);
+    let activeReservation = getActiveReservationForResource('equipment', equipmentId, user?._id);
+    if (!activeReservation) {
+      activeReservation = reservations.find((reservation) =>
+        reservation.resourceType === 'equipment' &&
+        reservation.resourceId === equipmentId &&
+        reservation.status === 'active' &&
+        reservation.kineId === (user?._id || '')
+      );
+    }
     try {
       setRefreshing(true);
       await apiClient.post(`/equipment/${equipmentId}/release`);
@@ -230,7 +238,15 @@ export const KineEquipment: React.FC = () => {
   };
 
   const handleRoomRelease = async (roomId: string) => {
-    const activeReservation = getActiveReservationForResource('room', roomId, user?._id);
+    let activeReservation = getActiveReservationForResource('room', roomId, user?._id);
+    if (!activeReservation) {
+      activeReservation = reservations.find((reservation) =>
+        reservation.resourceType === 'room' &&
+        reservation.resourceId === roomId &&
+        reservation.status === 'active' &&
+        reservation.kineId === (user?._id || '')
+      );
+    }
     if (!activeReservation) {
       toast.error('Aucune réservation active pour cette salle');
       return;
