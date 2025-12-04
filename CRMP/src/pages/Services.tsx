@@ -52,7 +52,7 @@ export const Services: React.FC = () => {
     return acc;
   }, {} as Record<string, any[]>);
 
-  const siteName = settings?.siteName || 'PhysioBader';
+  const siteName = settings?.siteName || 'Phsiobader Performance';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -60,7 +60,7 @@ export const Services: React.FC = () => {
       <section className="bg-primary-600 text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
-            <img src={logo} alt="physiobader Logo" className="h-16 mx-auto mb-4" />
+            <img src={logo} alt="phsiobader-performance Logo" className="h-16 mx-auto mb-4" />
             <h1 className="text-4xl md:text-5xl font-bold mb-4">
               Nos Services
             </h1>

@@ -1,6 +1,8 @@
 const { validationResult } = require('express-validator');
+const mongoose = require('mongoose');
 const Payment = require('../models/Payment');
 const Appointment = require('../models/Appointment');
+const Invoice = require('../models/Invoice');
 
 // @desc    Get payments
 // @route   GET /api/payments
@@ -49,11 +51,22 @@ const createPayment = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { appointment: appointmentId, patient: patientIdBody, kine: kineIdBody, amount, method, transactionId, notes } = req.body;
+    const {
+      appointment: appointmentId,
+      patient: patientIdBody,
+      kine: kineIdBody,
+      amount,
+      method,
+      transactionId,
+      notes,
+      status = 'completed',
+      invoice: invoiceId
+    } = req.body;
 
     let patientToAssociate = patientIdBody;
     let kineToAssociate = kineIdBody;
     let appointmentToUpdate = null;
+    let invoiceToAssociate = null;
 
     if (appointmentId) {
       // Verify appointment exists
@@ -75,6 +88,18 @@ const createPayment = async (req, res) => {
       return res.status(400).json({ message: 'Patient ID is required if appointment is not provided' });
     }
 
+    if (invoiceId) {
+      invoiceToAssociate = await mongoose.model('Invoice').findById(invoiceId);
+      if (!invoiceToAssociate) {
+        return res.status(404).json({ message: 'Invoice not found' });
+      }
+      patientToAssociate = invoiceToAssociate.patient;
+      kineToAssociate = invoiceToAssociate.kine;
+      if (!transactionId && invoiceToAssociate.paymentMethod !== 'cash') {
+        // optional but nice to enforce? skip
+      }
+    }
+
     const payment = new Payment({
       appointment: appointmentId,
       patient: patientToAssociate,
@@ -83,7 +108,8 @@ const createPayment = async (req, res) => {
       method,
       transactionId,
       notes,
-      status: 'completed',
+      status,
+      invoice: invoiceToAssociate?._id,
       receiptNumber: `REC-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`
     });
 
@@ -96,10 +122,17 @@ const createPayment = async (req, res) => {
       await appointmentToUpdate.save();
     }
 
+    if (invoiceToAssociate) {
+      invoiceToAssociate.status = status === 'completed' ? 'paid' : invoiceToAssociate.status;
+      invoiceToAssociate.payment = payment._id;
+      await invoiceToAssociate.save();
+    }
+
     await payment.populate([
       { path: 'appointment' },
       { path: 'patient', select: 'firstName lastName email' },
-      { path: 'kine', select: 'firstName lastName email' }
+      { path: 'kine', select: 'firstName lastName email' },
+      { path: 'invoice' }
     ]);
 
     res.status(201).json({
@@ -128,11 +161,16 @@ const updatePaymentStatus = async (req, res) => {
       { new: true }
     ).populate([
       { path: 'appointment' },
-      { path: 'patient', select: 'firstName lastName email' }
+      { path: 'patient', select: 'firstName lastName email' },
+      { path: 'invoice' }
     ]);
 
     if (!payment) {
       return res.status(404).json({ message: 'Payment not found' });
+    }
+
+    if (payment.invoice && req.body.status === 'completed') {
+      await Invoice.findByIdAndUpdate(payment.invoice, { status: 'paid', payment: payment._id });
     }
 
     res.json({

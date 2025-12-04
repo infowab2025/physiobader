@@ -146,6 +146,7 @@ const createReservation = async (req, res) => {
 
     const now = new Date();
     const status = startDate <= now ? 'active' : 'scheduled';
+    const endDate = new Date(startDate.getTime() + parsedDuration * 60_000);
 
     const reservation = await ResourceReservation.create({
       resourceType,
@@ -153,6 +154,7 @@ const createReservation = async (req, res) => {
       resourceName: buildResourceDisplayName(resourceType, resource),
       resourceNumber: resource.number,
       startTime: startDate,
+      expectedEndTime: endDate,
       durationMinutes: parsedDuration,
       status,
       notes,

@@ -143,10 +143,10 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center space-x-3">
               <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
-                <img src={logo} alt="physiobader Logo" className="h-12" />
+                <img src={logo} alt="phsiobader-performance Logo" className="h-12" />
               </div>
               <div>
-                <h2 className="font-semibold text-secondary-900">PhysioBader CRM</h2>
+                <h2 className="font-semibold text-secondary-900">Phsiobader Performance CRM</h2>
                 <p className="text-xs text-secondary-500">{getRoleLabel()}</p>
               </div>
             </div>

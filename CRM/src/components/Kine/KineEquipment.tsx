@@ -108,6 +108,17 @@ const formatTimeLeft = (reservation: ResourceReservation, now: number) => {
   return `${minutes.toString().padStart(2, '0')}m${seconds.toString().padStart(2, '0')}s`;
 };
 
+const formatCountdownToStart = (reservation: ResourceReservation, now: number) => {
+  const start = new Date(reservation.startTime).getTime();
+  const diff = start - now;
+  if (diff <= 0) {
+    return '00m00s';
+  }
+  const minutes = Math.floor(diff / 60_000);
+  const seconds = Math.floor((diff % 60_000) / 1000);
+  return `${minutes.toString().padStart(2, '0')}m${seconds.toString().padStart(2, '0')}s`;
+};
+
 const roomDisplayName = (room: RoomItem) => `${room.name}${room.number ? ` (Salle ${room.number})` : ''}`;
 
 export const KineEquipment: React.FC = () => {
@@ -199,12 +210,6 @@ export const KineEquipment: React.FC = () => {
       })
       .sort((a, b) => (a.number || '').localeCompare(b.number || ''));
   }, [rooms, search]);
-
-  const isReservedByOther = (item: EquipmentItem) => {
-    if (item.status !== 'en utilisation') return false;
-    if (!item.currentKine) return false;
-    return item.currentKine._id !== user?._id;
-  };
 
   const handleRelease = async (equipmentId: string) => {
     const activeReservation = getActiveReservationForResource('equipment', equipmentId, user?._id);
@@ -489,13 +494,13 @@ export const KineEquipment: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredEquipment.map((item) => {
             const statusStyle = statusStyles[item.status];
-            const reservedByOther = isReservedByOther(item);
-            const reservedByYou = item.status === 'en utilisation' && item.currentKine?._id === user?._id;
-            const equipmentReservations = getReservationsForResource('equipment', item._id).filter(
-              (reservation) => reservation.kineId === (user?._id || '')
-            );
-            const activeReservation = equipmentReservations.find((reservation) => reservation.status === 'active');
-            const scheduledReservations = equipmentReservations.filter((reservation) => reservation.status === 'scheduled');
+            const resourceReservations = getReservationsForResource('equipment', item._id);
+            const activeReservation = resourceReservations.find((reservation) => reservation.status === 'active');
+            const activeByYou = activeReservation?.kineId === user?._id;
+            const occupiedByOther = Boolean(activeReservation && !activeByYou);
+            const reservedByYou = Boolean(activeReservation && activeByYou);
+            const scheduledByYou = resourceReservations.filter((reservation) => reservation.kineId === user?._id && reservation.status === 'scheduled');
+            const scheduledByOthers = resourceReservations.filter((reservation) => reservation.kineId !== user?._id && reservation.status === 'scheduled');
 
             return (
               <div key={item._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
@@ -536,10 +541,12 @@ export const KineEquipment: React.FC = () => {
                 </div>
 
                 {activeReservation && (
-                  <div className="mt-4 p-3 bg-primary-50 rounded-lg border border-primary-100">
+                  <div className={`mt-4 p-3 rounded-lg border ${activeByYou ? 'bg-primary-50 border-primary-100' : 'bg-yellow-50 border-yellow-200'}`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-primary-700">Chrono en cours</span>
-                      <span className="text-sm font-semibold text-primary-900">{formatTimeLeft(activeReservation, now)}</span>
+                      <span className="text-sm font-medium text-secondary-900">
+                        {activeByYou ? 'Votre chrono en cours' : `Utilisé par ${activeReservation.kineName || 'un kiné'}`}
+                      </span>
+                      <span className="text-sm font-semibold text-secondary-900">{formatTimeLeft(activeReservation, now)}</span>
                     </div>
                     <p className="text-xs text-secondary-500 mt-1">
                       Fin prévue à {(activeReservation.expectedEndTime
@@ -550,13 +557,16 @@ export const KineEquipment: React.FC = () => {
                   </div>
                 )}
 
-                {scheduledReservations.length > 0 && (
+                {scheduledByYou.length > 0 && (
                   <div className="mt-4">
-                    <p className="text-xs font-semibold text-secondary-500 mb-1">Demandes planifiées</p>
+                    <p className="text-xs font-semibold text-secondary-500 mb-1">Vos créneaux planifiés</p>
                     <div className="space-y-1">
-                      {scheduledReservations.slice(0, 3).map((reservation) => (
+                      {scheduledByYou.slice(0, 3).map((reservation) => (
                         <div key={reservation.id} className="flex items-center justify-between text-xs bg-gray-50 rounded px-2 py-1">
-                          <span>{formatReservationWindow(reservation)}</span>
+                          <div>
+                            <span className="font-medium text-secondary-900">{formatReservationWindow(reservation)}</span>
+                            <span className="ml-2 text-secondary-500">Débute dans {formatCountdownToStart(reservation, now)}</span>
+                          </div>
                           <button
                             onClick={async () => {
                               await cancelReservation(reservation.id, 'plan_cancelled');
@@ -568,6 +578,20 @@ export const KineEquipment: React.FC = () => {
                           >
                             <XCircle className="w-4 h-4" />
                           </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {scheduledByOthers.length > 0 && (
+                  <div className="mt-4 bg-gray-50 border border-gray-100 rounded-lg p-2 text-xs">
+                    <p className="font-semibold text-secondary-600 mb-1">Réservations à venir (autres kinés)</p>
+                    <div className="space-y-1">
+                      {scheduledByOthers.slice(0, 2).map((reservation) => (
+                        <div key={reservation.id} className="flex items-center justify-between text-secondary-600">
+                          <span>{reservation.kineName || 'Un kiné'} • {new Date(reservation.startTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="text-secondary-500">Dans {formatCountdownToStart(reservation, now)}</span>
                         </div>
                       ))}
                     </div>
@@ -586,9 +610,9 @@ export const KineEquipment: React.FC = () => {
                   ) : (
                     <button
                       onClick={() => openReservationForm('equipment', item, 'now')}
-                      disabled={reservedByOther || item.status === 'en maintenance'}
+                      disabled={occupiedByOther || item.status === 'en maintenance'}
                       className={`flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg border ${
-                        reservedByOther || item.status === 'en maintenance'
+                        occupiedByOther || item.status === 'en maintenance'
                           ? 'border-gray-200 text-gray-400 cursor-not-allowed'
                           : 'border-primary-200 text-primary-700 hover:bg-primary-50'
                       }`}
@@ -605,8 +629,8 @@ export const KineEquipment: React.FC = () => {
                     Planifier
                   </button>
                 </div>
-                {reservedByOther && (
-                  <p className="text-xs text-red-500 mt-2">Déjà utilisé par un autre kiné.</p>
+                {occupiedByOther && (
+                  <p className="text-xs text-red-500 mt-2">Matériel occupé par {activeReservation?.kineName || 'un kiné'}.</p>
                 )}
               </div>
             );
@@ -615,11 +639,12 @@ export const KineEquipment: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredRooms.map((room) => {
-            const roomReservations = getReservationsForResource('room', room._id).filter(
-              (reservation) => reservation.kineId === (user?._id || '')
-            );
+            const roomReservations = getReservationsForResource('room', room._id);
             const activeReservation = roomReservations.find((reservation) => reservation.status === 'active');
-            const scheduledReservations = roomReservations.filter((reservation) => reservation.status === 'scheduled');
+            const activeByYou = activeReservation?.kineId === user?._id;
+            const scheduledByYou = roomReservations.filter((reservation) => reservation.kineId === user?._id && reservation.status === 'scheduled');
+            const scheduledByOthers = roomReservations.filter((reservation) => reservation.kineId !== user?._id && reservation.status === 'scheduled');
+            const occupiedByOther = Boolean(activeReservation && !activeByYou);
 
             return (
               <div key={room._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
@@ -654,22 +679,27 @@ export const KineEquipment: React.FC = () => {
                 )}
 
                 {activeReservation && (
-                  <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-100">
+                  <div className={`mt-4 p-3 rounded-lg border ${activeByYou ? 'bg-green-50 border-green-100' : 'bg-yellow-50 border-yellow-200'}`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-green-700">Chrono salle</span>
-                      <span className="text-sm font-semibold text-green-900">{formatTimeLeft(activeReservation, now)}</span>
+                      <span className="text-sm font-medium text-secondary-900">
+                        {activeByYou ? 'Votre chrono salle' : `Réservée par ${activeReservation.kineName || 'un kiné'}`}
+                      </span>
+                      <span className="text-sm font-semibold text-secondary-900">{formatTimeLeft(activeReservation, now)}</span>
                     </div>
                     <p className="text-xs text-secondary-500 mt-1">Fin prévue {formatReservationWindow(activeReservation)}</p>
                   </div>
                 )}
 
-                {scheduledReservations.length > 0 && (
+                {scheduledByYou.length > 0 && (
                   <div className="mt-4">
-                    <p className="text-xs font-semibold text-secondary-500 mb-1">Créneaux à venir</p>
+                    <p className="text-xs font-semibold text-secondary-500 mb-1">Vos créneaux à venir</p>
                     <div className="space-y-1">
-                      {scheduledReservations.slice(0, 3).map((reservation) => (
+                      {scheduledByYou.slice(0, 3).map((reservation) => (
                         <div key={reservation.id} className="flex items-center justify-between text-xs bg-gray-50 rounded px-2 py-1">
-                          <span>{formatReservationWindow(reservation)}</span>
+                          <div>
+                            <span className="font-medium text-secondary-900">{formatReservationWindow(reservation)}</span>
+                            <span className="ml-2 text-secondary-500">Débute dans {formatCountdownToStart(reservation, now)}</span>
+                          </div>
                           <button
                             onClick={async () => {
                               await cancelReservation(reservation.id, 'plan_cancelled');
@@ -681,6 +711,20 @@ export const KineEquipment: React.FC = () => {
                           >
                             <XCircle className="w-4 h-4" />
                           </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {scheduledByOthers.length > 0 && (
+                  <div className="mt-4 bg-gray-50 border border-gray-100 rounded-lg p-2 text-xs">
+                    <p className="font-semibold text-secondary-600 mb-1">Réservations d'autres kinés</p>
+                    <div className="space-y-1">
+                      {scheduledByOthers.slice(0, 2).map((reservation) => (
+                        <div key={reservation.id} className="flex items-center justify-between text-secondary-600">
+                          <span>{reservation.kineName || 'Un kiné'} • {new Date(reservation.startTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="text-secondary-500">Dans {formatCountdownToStart(reservation, now)}</span>
                         </div>
                       ))}
                     </div>
@@ -699,7 +743,11 @@ export const KineEquipment: React.FC = () => {
                   ) : (
                     <button
                       onClick={() => openReservationForm('room', room, 'now')}
-                      className="flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg border border-primary-200 text-primary-700 hover:bg-primary-50"
+                      disabled={occupiedByOther}
+                      className={`flex-1 inline-flex items-center justify-center px-3 py-2 rounded-lg border ${occupiedByOther
+                        ? 'border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'border-primary-200 text-primary-700 hover:bg-primary-50'
+                      }`}
                     >
                       <MapPin className="w-4 h-4 mr-2" />
                       Réserver maintenant
@@ -713,6 +761,9 @@ export const KineEquipment: React.FC = () => {
                     Demander un créneau
                   </button>
                 </div>
+                {occupiedByOther && (
+                  <p className="text-xs text-red-500 mt-2">Salle occupée par {activeReservation?.kineName || 'un kiné'}.</p>
+                )}
               </div>
             );
           })}

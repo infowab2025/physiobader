@@ -35,7 +35,9 @@ router.post('/', [
   body('patient').if(body('appointment').not().exists()).isMongoId().withMessage('Valid patient ID is required if appointment is not provided'),
   body('kine').optional().isMongoId().withMessage('Valid kine ID is required if provided'),
   body('amount').isNumeric().isFloat({ min: 0 }).withMessage('Valid amount is required'),
-  body('method').isIn(['cash', 'card', 'transfer', 'check']).withMessage('Valid payment method is required')
+  body('method').isIn(['cash', 'card', 'transfer', 'check']).withMessage('Valid payment method is required'),
+  body('status').optional().isIn(['pending', 'completed', 'failed', 'refunded']).withMessage('Valid status is required'),
+  body('invoice').optional().isMongoId().withMessage('Valid invoice ID is required if provided')
 ], createPayment);
 
 // @route   PUT /api/payments/:id

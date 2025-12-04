@@ -37,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({ isPublic = false, toggleSidebar 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <Link to="/">
-              <img src={logo} alt="physiobader Logo" className="h-12" />
+              <img src={logo} alt="phsiobader-performance Logo" className="h-12" />
             </Link>
             
             <nav className="hidden md:flex items-center space-x-8">
@@ -116,9 +116,9 @@ export const Header: React.FC<HeaderProps> = ({ isPublic = false, toggleSidebar 
 
           <Link to={getDashboardPath()} className="flex items-center space-x-2">
             <div className="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center">
-              <img src={logo} alt="physiobader Logo" className="h-12" />
+              <img src={logo} alt="phsiobader-performance Logo" className="h-12" />
             </div>
-            <span className="text-xl font-bold text-primary-500">PhysioBader</span>
+            <span className="text-xl font-bold text-primary-500">Phsiobader Performance</span>
           </Link>
           
           <div className="flex items-center space-x-4">

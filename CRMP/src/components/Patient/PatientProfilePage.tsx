@@ -230,7 +230,7 @@ export const PatientProfilePage: React.FC = () => {
             </div>
             <div>
               <p className="text-lg font-semibold text-secondary-900">{profileSummary.fullName}</p>
-              <p className="text-sm text-secondary-500">Patient PhysioBader</p>
+              <p className="text-sm text-secondary-500">Patient Phsiobader Performance</p>
               {user?.id && <p className="text-xs text-secondary-400">ID patient : {user.id}</p>}
             </div>
           </div>

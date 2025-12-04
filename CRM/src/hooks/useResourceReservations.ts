@@ -17,6 +17,7 @@ export interface ResourceReservation {
   status: ReservationStatus;
   notes?: string;
   kineId: string;
+  kineName?: string;
   completedAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -82,6 +83,7 @@ const normalizeReservation = (raw: any): ResourceReservation => {
     status: raw?.status,
     notes: raw?.notes,
     kineId: raw?.kineId || raw?.kine?._id || raw?.kine || '',
+    kineName: raw?.kineName || (raw?.kine?.firstName ? `${raw.kine.firstName} ${raw.kine.lastName || ''}`.trim() : undefined),
     completedAt: ensureIsoString(raw?.completedAt) || undefined,
     createdAt: ensureIsoString(raw?.createdAt) || undefined,
     updatedAt: ensureIsoString(raw?.updatedAt) || undefined

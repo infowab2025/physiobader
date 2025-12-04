@@ -127,7 +127,7 @@ const AdminDashboardHome: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-secondary-900">Dashboard Administrateur</h1>
-          <p className="text-secondary-600">Centre PhysioBader - Gestion complète du CRM</p>
+          <p className="text-secondary-600">Centre Phsiobader Performance - Gestion complète du CRM</p>
         </div>
         <div className="text-sm text-secondary-500">
           Dernière mise à jour: {new Date().toLocaleDateString('fr-FR')}

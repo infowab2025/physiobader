@@ -40,6 +40,10 @@ const paymentSchema = new mongoose.Schema({
     unique: true,
     required: true
   },
+  invoice: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Invoice'
+  },
   notes: {
     type: String,
     trim: true

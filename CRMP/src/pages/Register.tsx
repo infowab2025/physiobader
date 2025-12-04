@@ -74,13 +74,13 @@ export const Register: React.FC = () => {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mx-auto h-16 w-16 bg-primary-500 rounded-full flex items-center justify-center">
-            <img src={logo} alt="physiobader Logo" className="h-12" />
+            <img src={logo} alt="phsiobader-performance Logo" className="h-12" />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-secondary-900">
             Créer un compte
           </h2>
           <p className="mt-2 text-sm text-secondary-600">
-            Rejoignez PhysioBader CRM dès aujourd'hui
+            Rejoignez Phsiobader Performance CRM dès aujourd'hui
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export const Register: React.FC = () => {
                       : 'border-gray-300 hover:border-gray-400'
                   }`}>
                     <div className="text-center">
-                      <img src={logo} alt="physiobader Logo" className="h-12" />
+                      <img src={logo} alt="phsiobader-performance Logo" className="h-12" />
                       <span className="text-xs font-medium">Médecin</span>
                     </div>
                   </div>
