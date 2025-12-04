@@ -235,9 +235,17 @@ export const KineEquipment: React.FC = () => {
       toast.error('Aucune réservation active pour cette salle');
       return;
     }
-    await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
-    await refreshReservations();
-    toast.success('Salle libérée');
+
+    try {
+      setRefreshing(true);
+      await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
+      await refreshReservations();
+      toast.success('Salle libérée');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Impossible de libérer cette salle');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const openReservationForm = (
