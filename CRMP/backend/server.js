@@ -78,7 +78,6 @@ const trustProxySetting = parseTrustProxyValue(process.env.TRUST_PROXY);
 if (trustProxySetting !== undefined) {
   app.set('trust proxy', trustProxySetting);
 } else {
-  // Default to trusting the first proxy so dev proxies (Vite, reverse proxies) work out of the box
   app.set('trust proxy', 1);
 }
 
@@ -86,7 +85,6 @@ if (process.env.NODE_ENV === 'development') {
   app.use(require('morgan')('dev'));
 }
 
-// Security middleware
 if (process.env.NODE_ENV !== 'production') {
   console.log('🧩 Helmet désactivé en mode développement pour plus de rapidité');
 } else {
@@ -96,24 +94,18 @@ if (process.env.NODE_ENV !== 'production') {
   }));
 }
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
-  : [];
-
-// CORS configuration kept lightweight for dev, restrictive for prod
 // CORS configuration
 app.use(cors({
-  origin: ['http://35.233.62.33:4000', 'http://35.233.62.33:4000'],
+  origin: ['http://35.235.247.33:4000', 'http://localhost:4000', 'http://127.0.0.1:4000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-
 // Rate limiting
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // Increased for development
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
   message: 'Too many requests from this IP',
   standardHeaders: true,
   legacyHeaders: false,
@@ -126,8 +118,6 @@ app.use(express.urlencoded({ extended: true }));
 
 // Static files
 app.use('/uploads', express.static('uploads'));
-
-// Lightweight request logging handled by morgan in development
 
 async function connectDatabase() {
   if (!process.env.MONGODB_URI) {
@@ -166,12 +156,12 @@ async function startServer() {
     console.error('Failed to start reminder scheduler:', error.message || error);
   }
 
-  const PORT = process.env.PORT || 9000;
+  const PORT = process.env.PORT || 7000;
   const server = app.listen(PORT, '0.0.0.0', () => { 
-    console.log('🚀 Server running on port ' + PORT + ' [FORCE RELOAD]');
+    console.log('🚀 Server CRMP running on port ' + PORT);
     console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🔗 API Base URL: http://0.0.0.0:${PORT}/api`);
-    console.log(`🌐 Accessible from: http://35.233.62.33:${PORT}/api`);
+    console.log(`🌐 Accessible from: http://35.235.247.33:${PORT}/api`);
     console.log(`🔑 JWT Secret configured: ${!!process.env.JWT_SECRET}`);
   });
 
@@ -197,7 +187,6 @@ app.use('/api/rooms', roomRoutes);
 app.use('/api/kine-tracking', kineTrackingRoutes);
 app.use('/api/site', siteRoutes);
 app.use('/api/notifications', notificationRoutes);
-
 app.use('/api/equipment', equipmentRoutes);
 app.use('/api/kines', kinesRoutes);
 app.use('/api/messages', messageRoutes);
@@ -218,7 +207,7 @@ app.get('/api/health', (req, res) => {
 // Test route
 app.get('/api/test', (req, res) => {
   res.json({ 
-    message: 'Backend is working!',
+    message: 'CRMP Backend is working!',
     env: process.env.NODE_ENV,
     jwt_configured: !!process.env.JWT_SECRET
   });
