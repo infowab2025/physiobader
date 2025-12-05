@@ -11,6 +11,19 @@ const documentSchema = new mongoose.Schema({
     ref: 'User',
     required: true,
   },
+  title: {
+    type: String,
+    trim: true
+  },
+  category: {
+    type: String,
+    enum: ['ordonnance', 'analyse', 'imagerie', 'bilan', 'facture', 'autre'],
+    default: 'autre'
+  },
+  definition: {
+    type: String,
+    trim: true
+  },
   fileName: {
     type: String,
     required: true,
@@ -25,6 +38,7 @@ const documentSchema = new mongoose.Schema({
   },
   description: {
     type: String,
+    trim: true
   },
   uploadDate: {
     type: Date,

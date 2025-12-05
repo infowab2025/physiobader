@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import { 
   Calendar, 
   Clock, 
@@ -19,9 +19,89 @@ import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 import { PatientAppointments } from '../../components/Patient/PatientAppointments';
 import { PatientProgressPage } from '../../components/Patient/PatientProgressPage';
 import PatientNotificationsPage from '../../components/Patient/PatientNotificationsPage';
+import { useAuth } from '../../contexts/AuthContext';
+import toast from 'react-hot-toast';
+import { PatientDocumentsPage } from './PatientDocumentsPage';
+import { PatientBillingPage } from './PatientBillingPage';
+
+interface PatientDocumentSummary {
+  _id: string;
+  title?: string;
+  category?: string;
+  fileName: string;
+  filePath: string;
+  uploadDate?: string;
+}
+
+interface PatientInvoiceSummary {
+  _id: string;
+  invoiceNumber: string;
+  total: number;
+  status: string;
+  paymentMethod: string;
+  createdAt: string;
+  appointment?: {
+    service?: string;
+    date?: string;
+  };
+}
+
+const DOCUMENT_CATEGORY_LABELS: Record<string, string> = {
+  ordonnance: 'Ordonnance',
+  analyse: 'Analyse',
+  imagerie: 'Imagerie',
+  bilan: 'Bilan',
+  facture: 'Facture',
+  autre: 'Autre document'
+};
+
+const getCategoryLabel = (value?: string) => DOCUMENT_CATEGORY_LABELS[value || ''] || 'Document';
+
+const buildDownloadUrl = (baseUrl: string, path: string) => {
+  if (!path) return '#';
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${baseUrl.replace(/\/$/, '')}${normalized}`;
+};
 
 const PatientDashboardHome: React.FC = () => {
-  const stats = [
+  const { apiClient, user } = useAuth();
+  const navigate = useNavigate();
+  const [documents, setDocuments] = useState<PatientDocumentSummary[]>([]);
+  const [invoices, setInvoices] = useState<PatientInvoiceSummary[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+
+  useEffect(() => {
+    if (!user?._id) return;
+
+    const fetchDocuments = async () => {
+      try {
+        setLoadingDocs(true);
+        const response = await apiClient.get(`documents/patient/${user._id}`);
+        setDocuments(response.data || []);
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || 'Impossible de récupérer vos documents');
+      } finally {
+        setLoadingDocs(false);
+      }
+    };
+
+    const fetchInvoices = async () => {
+      try {
+        const response = await apiClient.get('invoices');
+        setInvoices(response.data?.invoices || []);
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || 'Impossible de récupérer vos factures');
+      }
+    };
+
+    fetchDocuments();
+    fetchInvoices();
+  }, [apiClient, user?._id]);
+
+  const stats = useMemo(() => ([
     {
       title: 'Prochains RDV',
       value: '3',
@@ -38,19 +118,19 @@ const PatientDashboardHome: React.FC = () => {
     },
     {
       title: 'Documents',
-      value: '8',
+      value: String(documents.length),
       description: 'Disponibles',
       icon: FileText,
       color: 'bg-purple-500'
     },
     {
-      title: 'Progression',
-      value: '85%',
-      description: 'Objectif atteint',
+      title: 'Factures',
+      value: String(invoices.length),
+      description: 'Historique',
       icon: Activity,
       color: 'bg-accent-500'
     }
-  ];
+  ]), [documents.length, invoices.length]);
 
   const upcomingAppointments = [
     { 
@@ -112,11 +192,9 @@ const PatientDashboardHome: React.FC = () => {
     },
   ];
 
-  const documents = [
-    { id: 1, name: 'Ordonnance kinésithérapie', type: 'ordonnance', date: '2024-01-10', status: 'available' },
-    { id: 2, name: 'Rapport de progression', type: 'rapport', date: '2024-01-15', status: 'available' },
-    { id: 3, name: 'Facture séance', type: 'facture', date: '2024-01-15', status: 'available' }
-  ];
+  const displayedDocuments = documents.slice(0, 3);
+  const displayedInvoices = invoices.slice(0, 2);
+  const apiBaseUrl = apiClient.defaults.baseURL || '';
 
   const waitingInfo = {
     isInQueue: false,
@@ -259,24 +337,36 @@ const PatientDashboardHome: React.FC = () => {
             <h2 className="text-lg font-semibold text-secondary-900">Mes Documents</h2>
             <FileText className="w-5 h-5 text-secondary-500" />
           </div>
-          <div className="space-y-3">
-            {documents.map((document) => (
-              <div key={document.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center space-x-3">
-                  <FileText className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="font-medium text-secondary-900">{document.name}</p>
-                    <p className="text-sm text-secondary-500">
-                      {document.type} • {new Date(document.date).toLocaleDateString('fr-FR')}
-                    </p>
+          {loadingDocs ? (
+            <p className="text-secondary-500 text-sm">Chargement de vos documents...</p>
+          ) : displayedDocuments.length === 0 ? (
+            <p className="text-secondary-500 text-sm">Aucun document disponible pour le moment.</p>
+          ) : (
+            <div className="space-y-3">
+              {displayedDocuments.map((document) => (
+                <div key={document._id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div className="flex items-center space-x-3">
+                    <FileText className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="font-medium text-secondary-900">{document.title || document.fileName}</p>
+                      <p className="text-sm text-secondary-500">
+                        {getCategoryLabel(document.category)} • {document.uploadDate ? new Date(document.uploadDate).toLocaleDateString('fr-FR') : ''}
+                      </p>
+                    </div>
                   </div>
+                  <a
+                    href={buildDownloadUrl(apiBaseUrl, document.filePath)}
+                    target="_blank"
+                    rel="noopener"
+                    className="text-blue-600 hover:text-blue-800"
+                    title="Télécharger"
+                  >
+                    <Download className="w-4 h-4" />
+                  </a>
                 </div>
-                <button className="text-blue-600 hover:text-blue-800">
-                  <Download className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Actions rapides */}
@@ -293,7 +383,10 @@ const PatientDashboardHome: React.FC = () => {
               <span className="text-green-700 font-medium">Contacter Kiné</span>
             </button>
             
-            <button className="w-full flex items-center space-x-3 p-3 text-left bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors group">
+            <button
+              onClick={() => navigate('/patient/billing')}
+              className="w-full flex items-center space-x-3 p-3 text-left bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors group"
+            >
               <Download className="w-5 h-5 text-purple-500 group-hover:scale-110 transition-transform" />
               <span className="text-purple-700 font-medium">Mes Factures</span>
             </button>
@@ -303,6 +396,23 @@ const PatientDashboardHome: React.FC = () => {
               <span className="text-blue-700 font-medium">File d'Attente</span>
             </button>
           </div>
+
+          {displayedInvoices.length > 0 && (
+            <div className="mt-6 border-t border-gray-100 pt-4">
+              <p className="text-sm font-semibold text-secondary-700 mb-2">Dernières factures</p>
+              <div className="space-y-2">
+                {displayedInvoices.map((invoice) => (
+                  <div key={invoice._id} className="flex items-center justify-between text-sm">
+                    <div>
+                      <p className="font-medium text-secondary-900">{invoice.invoiceNumber}</p>
+                      <p className="text-xs text-secondary-500">{invoice.appointment?.service || 'Séance'} • {new Date(invoice.createdAt).toLocaleDateString('fr-FR')}</p>
+                    </div>
+                    <p className="text-secondary-900 font-semibold">{invoice.total.toFixed(2)}€</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -316,9 +426,9 @@ export const PatientDashboard: React.FC = () => {
       <Route path="profile" element={<PatientProfilePage />} />
       <Route path="appointments" element={<PatientAppointments />} />
       <Route path="progress" element={<PatientProgressPage />} />
-      <Route path="documents" element={<div>Mes documents</div>} />
+      <Route path="documents" element={<PatientDocumentsPage />} />
+      <Route path="billing" element={<PatientBillingPage />} />
       <Route path="queue" element={<div>File d'attente</div>} />
-      <Route path="downloads" element={<div>Téléchargements</div>} />
       <Route path="messages" element={<MessagingCenter context="patient" />} />
       <Route path="notifications" element={<PatientNotificationsPage />} />
       <Route path="settings" element={<div>Paramètres</div>} />

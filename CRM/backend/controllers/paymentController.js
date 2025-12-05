@@ -247,8 +247,12 @@ const getPatientPayments = async (req, res) => {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
-    // Authorization: Admin can view all, Kine can view only their assigned patients' payments
-    if (req.user.role === 'kine' && patient.assignedKine.toString() !== req.user._id.toString()) {
+    // Authorization: patient may view own payments, kine only assigned patients, admin all
+    if (req.user.role === 'patient' && req.user._id.toString() !== patientId) {
+      return res.status(403).json({ message: 'Accès refusé : vous ne pouvez consulter que vos paiements' });
+    }
+
+    if (req.user.role === 'kine' && patient.assignedKine && patient.assignedKine.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Access denied: Not assigned to this patient' });
     }
 

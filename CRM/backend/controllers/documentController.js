@@ -1,6 +1,8 @@
 const Document = require('../models/Document');
 const User = require('../models/User');
 
+const ALLOWED_DOCUMENT_CATEGORIES = ['ordonnance', 'analyse', 'imagerie', 'bilan', 'facture', 'autre'];
+
 // @desc    Upload a document for a patient
 // @route   POST /api/documents/upload
 // @access  Private (Kine/Admin)
@@ -10,7 +12,7 @@ const uploadDocument = async (req, res) => {
       return res.status(400).json({ message: 'No file uploaded' });
     }
 
-    const { patientId, description } = req.body;
+    const { patientId, description, title, category, definition } = req.body;
 
     // Verify patient exists
     const patient = await User.findById(patientId);
@@ -21,13 +23,18 @@ const uploadDocument = async (req, res) => {
     const newDocument = new Document({
       patient: patientId,
       uploadedBy: req.user._id,
+      title: (title || req.file.originalname).trim(),
+      category: ALLOWED_DOCUMENT_CATEGORIES.includes(category) ? category : 'autre',
+      definition: definition?.trim(),
       fileName: req.file.originalname,
       fileType: req.file.mimetype,
-      filePath: req.file.path, // Multer stores the path
-      description,
+      filePath: req.file.path.replace(/\\/g, '/'), // Normalize windows paths
+      description: description?.trim(),
     });
 
     await newDocument.save();
+
+    await newDocument.populate('uploadedBy', 'firstName lastName role');
 
     res.status(201).json({
       message: 'Document uploaded successfully',
@@ -41,10 +48,11 @@ const uploadDocument = async (req, res) => {
 
 // @desc    Get all documents for a specific patient
 // @route   GET /api/documents/patient/:patientId
-// @access  Private (Kine/Admin)
+// @access  Private (Kine/Admin/Patient)
 const getPatientDocuments = async (req, res) => {
   try {
     const { patientId } = req.params;
+    const { category } = req.query;
 
     // Verify patient exists
     const patient = await User.findById(patientId);
@@ -52,12 +60,23 @@ const getPatientDocuments = async (req, res) => {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
+    if (req.user.role === 'patient' && req.user._id.toString() !== patientId) {
+      return res.status(403).json({ message: 'Access denied: You can only view your own documents' });
+    }
+
     // Ensure kine can only see documents for their assigned patients
-    if (req.user.role === 'kine' && patient.assignedKine.toString() !== req.user._id.toString()) {
+    if (req.user.role === 'kine' && patient.assignedKine && patient.assignedKine.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Access denied: Not assigned to this patient' });
     }
 
-    const documents = await Document.find({ patient: patientId }).populate('uploadedBy', 'firstName lastName');
+    const filter = { patient: patientId };
+    if (category && ALLOWED_DOCUMENT_CATEGORIES.includes(category)) {
+      filter.category = category;
+    }
+
+    const documents = await Document.find(filter)
+      .sort({ createdAt: -1 })
+      .populate('uploadedBy', 'firstName lastName role');
 
     res.json(documents);
   } catch (error) {

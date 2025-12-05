@@ -39,16 +39,16 @@ const upload = multer({
 // @route   POST /api/documents/upload
 // @desc    Upload a document for a patient
 // @access  Private (Kine/Admin)
-router.post('/upload', auth, authorize(['kine', 'admin']), upload.single('document'), uploadDocument);
+router.post('/upload', auth, authorize('kine', 'admin'), upload.single('document'), uploadDocument);
 
 // @route   GET /api/documents/patient/:patientId
 // @desc    Get all documents for a specific patient
 // @access  Private (Kine/Admin)
-router.get('/patient/:patientId', auth, authorize(['kine', 'admin']), getPatientDocuments);
+router.get('/patient/:patientId', auth, authorize('kine', 'admin', 'patient'), getPatientDocuments);
 
 // @route   DELETE /api/documents/:id
 // @desc    Delete a document
 // @access  Private (Kine/Admin)
-router.delete('/:id', auth, authorize(['kine', 'admin']), deleteDocument);
+router.delete('/:id', auth, authorize('kine', 'admin'), deleteDocument);
 
 module.exports = router;

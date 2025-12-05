@@ -24,7 +24,7 @@ router.get('/stats', auth, authorize('admin'), getPaymentStats);
 // @route   GET /api/payments/patient/:patientId
 // @desc    Get all payments for a specific patient
 // @access  Private (Kine/Admin)
-router.get('/patient/:patientId', auth, authorize(['kine', 'admin']), getPatientPayments);
+router.get('/patient/:patientId', auth, authorize('kine', 'admin', 'patient'), getPatientPayments);
 
 // @route   POST /api/payments
 // @desc    Create payment
