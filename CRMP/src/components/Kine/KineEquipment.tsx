@@ -225,10 +225,14 @@ export const KineEquipment: React.FC = () => {
     try {
       setRefreshing(true);
       await apiClient.post(`/equipment/${equipmentId}/release`);
-      clearActiveReservationsForResource('equipment', equipmentId);
+      clearActiveReservationsForResource('equipment', equipmentId, user?._id);
       if (activeReservation) {
-        await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
-        await refreshReservations();
+        if (!activeReservation.id) {
+          toast.error('Réservation invalide, veuillez rafraîchir les données.');
+        } else {
+          await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
+          await refreshReservations();
+        }
       }
       setEquipment((prev) => prev.map((equip) => (
         equip._id === equipmentId
@@ -261,9 +265,13 @@ export const KineEquipment: React.FC = () => {
 
     try {
       setRefreshing(true);
-      await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
-      clearActiveReservationsForResource('room', roomId);
-      await refreshReservations();
+      clearActiveReservationsForResource('room', roomId, user?._id);
+      if (!activeReservation.id) {
+        toast.error('Réservation invalide, veuillez rafraîchir les données.');
+      } else {
+        await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
+        await refreshReservations();
+      }
       setRooms((prev) => prev.map((room) => (
         room._id === roomId
           ? { ...room }
