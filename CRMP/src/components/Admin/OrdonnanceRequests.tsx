@@ -133,6 +133,7 @@ export const OrdonnanceRequests: React.FC = () => {
   }, [documents, search]);
 
   const selectedPatient = patients.find((patient) => patient._id === selectedPatientId);
+  const patientName = selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : 'Aucun patient sélectionné';
 
   const handleUpload = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -302,11 +303,28 @@ export const OrdonnanceRequests: React.FC = () => {
             </div>
           </div>
 
+          <div className="bg-primary-50 border border-primary-100 text-primary-800 rounded-lg px-4 py-3 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold">Dossier de {patientName}</p>
+              {selectedPatient && (
+                <span className="text-xs text-primary-600">{documents.length} document(s)</span>
+              )}
+            </div>
+            {selectedPatient ? (
+              <p className="text-xs">
+                {selectedPatient.email || 'Email indisponible'}
+                {selectedPatient.phone ? ` • ${selectedPatient.phone}` : ''}
+              </p>
+            ) : (
+              <p className="text-xs">Veuillez sélectionner un patient pour gérer ses documents.</p>
+            )}
+          </div>
+
           <div className="bg-white rounded-lg border border-gray-200">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <div>
                 <p className="font-semibold text-secondary-900">Documents disponibles</p>
-                <p className="text-xs text-secondary-500">Téléchargez ou supprimez les fichiers associés au patient.</p>
+                <p className="text-xs text-secondary-500">Téléchargez ou supprimez les fichiers associés à {selectedPatient ? patientName : 'vos patients'}.</p>
               </div>
               <FileText className="w-5 h-5 text-secondary-500" />
             </div>
