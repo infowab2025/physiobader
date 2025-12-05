@@ -212,6 +212,41 @@ export const useResourceReservations = (apiClient: AxiosInstance, kine?: KineUse
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
   }, [reservations]);
 
+  const clearActiveReservationsForResource = useCallback((resourceType: ResourceType, resourceId: string, targetKineId?: string) => {
+    const nowIso = new Date().toISOString();
+
+    setReservations((prev) => {
+      let clearedCount = 0;
+      const updatedReservations = prev.map((reservation) => {
+        const shouldClear =
+          reservation.resourceType === resourceType &&
+          reservation.resourceId === resourceId &&
+          reservation.status === 'active' &&
+          (!targetKineId || reservation.kineId === targetKineId);
+
+        if (shouldClear) {
+          clearedCount += 1;
+          return {
+            ...reservation,
+            status: 'completed',
+            completedAt: nowIso
+          };
+        }
+
+        return reservation;
+      });
+
+      if (clearedCount > 0) {
+        setStats((prevStats) => ({
+          ...prevStats,
+          activeCount: Math.max(0, prevStats.activeCount - clearedCount)
+        }));
+      }
+
+      return updatedReservations;
+    });
+  }, [setStats]);
+
   return {
     reservations,
     stats,
@@ -224,6 +259,7 @@ export const useResourceReservations = (apiClient: AxiosInstance, kine?: KineUse
     cancelReservation,
     getActiveReservationForResource,
     getReservationsForResource,
-    refreshReservations
+    refreshReservations,
+    clearActiveReservationsForResource
   };
 };

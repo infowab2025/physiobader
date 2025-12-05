@@ -143,6 +143,7 @@ export const KineEquipment: React.FC = () => {
     getActiveReservationForResource,
     getReservationsForResource,
     refreshReservations,
+    clearActiveReservationsForResource,
     now,
   } = useResourceReservations(apiClient, user);
 
@@ -224,6 +225,7 @@ export const KineEquipment: React.FC = () => {
     try {
       setRefreshing(true);
       await apiClient.post(`/equipment/${equipmentId}/release`);
+      clearActiveReservationsForResource('equipment', equipmentId);
       if (activeReservation) {
         await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
         await refreshReservations();
@@ -260,6 +262,7 @@ export const KineEquipment: React.FC = () => {
     try {
       setRefreshing(true);
       await completeReservation(activeReservation.id, { notify: false, reason: 'manual_release' });
+      clearActiveReservationsForResource('room', roomId);
       await refreshReservations();
       setRooms((prev) => prev.map((room) => (
         room._id === roomId
