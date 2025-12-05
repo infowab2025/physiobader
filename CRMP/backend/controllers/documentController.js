@@ -1,3 +1,4 @@
+const path = require('path');
 const Document = require('../models/Document');
 const User = require('../models/User');
 
@@ -20,6 +21,14 @@ const uploadDocument = async (req, res) => {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
+    const relativeFilePath = path
+      .relative(path.join(__dirname, '..'), req.file.path)
+      .replace(/\\/g, '/');
+
+    const normalizedFilePath = relativeFilePath.startsWith('uploads')
+      ? relativeFilePath
+      : `uploads/${path.basename(req.file.filename || relativeFilePath)}`;
+
     const newDocument = new Document({
       patient: patientId,
       uploadedBy: req.user._id,
@@ -28,7 +37,7 @@ const uploadDocument = async (req, res) => {
       definition: definition?.trim(),
       fileName: req.file.originalname,
       fileType: req.file.mimetype,
-      filePath: req.file.path.replace(/\\/g, '/'),
+      filePath: normalizedFilePath.replace(/\\/g, '/'),
       description: description?.trim(),
     });
 

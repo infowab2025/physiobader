@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 const { auth, authorize } = require('../middleware/auth');
 const {
   uploadDocument,
@@ -10,10 +11,17 @@ const {
 
 const router = express.Router();
 
+const uploadsDir = path.join(__dirname, '..', 'uploads');
+
+// Ensure uploads directory exists to avoid ENOENT errors on first upload
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
 // Set up multer for file storage
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, 'uploads/'); // Files will be stored in the 'uploads/' directory
+    cb(null, uploadsDir); // Files will be stored in the backend uploads directory
   },
   filename: function (req, file, cb) {
     cb(null, `${file.fieldname}-${Date.now()}${path.extname(file.originalname)}`);
