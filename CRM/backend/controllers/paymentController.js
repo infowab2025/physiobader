@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Payment = require('../models/Payment');
 const Appointment = require('../models/Appointment');
 const Invoice = require('../models/Invoice');
+const User = require('../models/User');
 
 // @desc    Get payments
 // @route   GET /api/payments

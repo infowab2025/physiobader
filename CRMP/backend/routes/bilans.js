@@ -11,7 +11,7 @@ const router = express.Router();
 
 router
   .route('/sessions')
-  .get(auth, authorize('kine', 'admin'), listSessionBilans)
+  .get(auth, authorize('kine', 'admin', 'patient'), listSessionBilans)
   .post(auth, authorize('kine', 'admin'), createSessionBilan);
 
 router

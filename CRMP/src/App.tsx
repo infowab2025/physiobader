@@ -41,7 +41,10 @@ const ProtectedRoute: React.FC<{
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to="/unauthorized" replace />;
+    const fallbackPath = user.role === 'admin' ? '/admin' :
+      user.role === 'kine' ? '/kine' :
+      user.role === 'doctor' ? '/doctor' : '/patient';
+    return <Navigate to={fallbackPath} replace />;
   }
 
   return (
@@ -168,22 +171,6 @@ function App() {
                 <ProtectedRoute allowedRoles={['doctor']} isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar}>
                   <DoctorDashboard />
                 </ProtectedRoute>
-              } />
-
-              {/* Unauthorized page */}
-              <Route path="/unauthorized" element={
-                <div className="min-h-screen flex items-center justify-center">
-                  <div className="text-center">
-                    <h1 className="text-2xl font-bold text-red-600 mb-4">Accès non autorisé</h1>
-                    <p className="text-secondary-600 mb-4">Vous n'avez pas les permissions nécessaires pour accéder à cette page.</p>
-                    <button 
-                      onClick={() => window.history.back()}
-                      className="bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-                    >
-                      Retour
-                    </button>
-                  </div>
-                </div>
               } />
 
               {/* 404 page */}
