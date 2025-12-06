@@ -58,6 +58,7 @@ const kineMenuItems = [
   { icon: Calendar, label: 'Mon Planning', path: '/kine/planning' },
   { icon: ClipboardList, label: 'Séances', path: '/kine/sessions' },
   { icon: Package, label: 'Matériel & Stock', path: '/kine/equipment' },
+  { icon: Upload, label: 'Documents patients', path: '/kine/documents' },
   { icon: FileText, label: 'Bilans', path: '/kine/reports' },
   { icon: Clock, label: 'Indisponibilités', path: '/kine/unavailability' },
   { icon: MessageSquare, label: 'Messages', path: '/kine/messages' },

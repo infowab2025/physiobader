@@ -21,6 +21,7 @@ import { KineUnavailability } from '../../components/Kine/KineUnavailability';
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
 import { KineProfile } from '../../components/Kine/KineProfile';
 import { KineProgressPage } from '../../components/Kine/KineProgressPage';
+import { OrdonnanceRequests } from '../../components/Admin/OrdonnanceRequests';
 import { useAuth } from '../../contexts/AuthContext';
 
 type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled' | 'no_show';
@@ -422,6 +423,7 @@ export const KineDashboard: React.FC = () => {
       <Route path="planning" element={<KinePlanning />} />
       <Route path="sessions" element={<KineSessionView />} />
       <Route path="equipment" element={<KineEquipment />} />
+      <Route path="documents" element={<OrdonnanceRequests />} />
       <Route path="reports" element={<BilanManagement context="kine" />} />
       <Route path="unavailability" element={<KineUnavailability />} />
       <Route path="messages" element={<MessagingCenter context="kine" />} />
