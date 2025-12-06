@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import {
@@ -133,6 +133,7 @@ export const KineEquipment: React.FC = () => {
   const [reservationForm, setReservationForm] = useState<ReservationFormState | null>(null);
   const [submittingReservation, setSubmittingReservation] = useState(false);
   const completionToastIds = useRef<Set<string>>(new Set());
+  const autoCompletionInProgress = useRef<Set<string>>(new Set());
 
   const {
     reservations,
@@ -410,6 +411,56 @@ export const KineEquipment: React.FC = () => {
       }
     });
   }, [reservations, user?._id]);
+
+  const finalizeExpiredReservation = useCallback(async (reservation: ResourceReservation) => {
+    if (!reservation?.id || autoCompletionInProgress.current.has(reservation.id)) {
+      return;
+    }
+
+    autoCompletionInProgress.current.add(reservation.id);
+    try {
+      if (reservation.resourceType === 'equipment') {
+        try {
+          await apiClient.post(`/equipment/${reservation.resourceId}/release`);
+        } catch (error) {
+          console.warn('Auto release equipment error:', error);
+        }
+        setEquipment((prev) => prev.map((equip) => (
+          equip._id === reservation.resourceId
+            ? { ...equip, status: 'disponible', currentKine: null }
+            : equip
+        )));
+      }
+
+      await completeReservation(reservation.id, { notify: false, reason: 'auto_timeout' });
+      clearActiveReservationsForResource(reservation.resourceType, reservation.resourceId, user?._id);
+      await refreshReservations();
+    } catch (error) {
+      console.error('Auto completion error:', error);
+    } finally {
+      autoCompletionInProgress.current.delete(reservation.id);
+    }
+  }, [apiClient, clearActiveReservationsForResource, completeReservation, refreshReservations, setEquipment, user?._id]);
+
+  useEffect(() => {
+    if (!user?._id) {
+      return;
+    }
+
+    reservations.forEach((reservation) => {
+      if (reservation.status !== 'active' || reservation.kineId !== user._id) {
+        return;
+      }
+      if (!reservation.expectedEndTime) {
+        return;
+      }
+      const endTime = new Date(reservation.expectedEndTime).getTime();
+      if (!endTime || endTime > now) {
+        return;
+      }
+      finalizeExpiredReservation(reservation);
+    });
+  }, [reservations, user?._id, finalizeExpiredReservation, now]);
 
   const searchPlaceholder = activeTab === 'equipment'
     ? 'Rechercher un matériel...'
