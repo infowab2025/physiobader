@@ -5,9 +5,10 @@ import {
   Calendar as CalendarIcon,
   DollarSign,
   User,
-  CheckCircle,
   Clock,
-  Info
+  Info,
+  FileText,
+  Download
 } from 'lucide-react';
 
 interface Appointment {
@@ -42,6 +43,40 @@ interface Payment {
   receiptNumber: string;
 }
 
+interface PatientDocument {
+  _id: string;
+  title?: string;
+  category?: string;
+  description?: string;
+  fileName: string;
+  filePath: string;
+  uploadDate?: string;
+}
+
+const DOCUMENT_CATEGORY_LABELS: Record<string, string> = {
+  ordonnance: 'Ordonnance',
+  analyse: 'Analyse / Test',
+  imagerie: 'Imagerie',
+  bilan: 'Bilan',
+  facture: 'Facture',
+  autre: 'Autre'
+};
+
+const getCategoryLabel = (value?: string) => {
+  if (!value) return 'Document';
+  return DOCUMENT_CATEGORY_LABELS[value] || 'Document';
+};
+
+const buildDownloadUrl = (baseUrl: string, path: string) => {
+  if (!path) return '#';
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+  const normalizedBase = baseUrl.replace(/\/$/, '');
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${normalizedBase}${normalizedPath}`;
+};
+
 export const KineSessionView: React.FC = () => {
   const { apiClient, user } = useAuth();
   const [completedAppointments, setCompletedAppointments] = useState<Appointment[]>([]);
@@ -51,6 +86,15 @@ export const KineSessionView: React.FC = () => {
     date: '',
     status: 'completed'
   });
+  const [documentsModal, setDocumentsModal] = useState({
+    isOpen: false,
+    patientId: '',
+    patientName: ''
+  });
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [patientDocuments, setPatientDocuments] = useState<PatientDocument[]>([]);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const apiBaseUrl = apiClient.defaults.baseURL || '';
 
   const searchSuggestions = useMemo(() => {
     const entries = completedAppointments.map(appt => `${appt.patient.firstName} ${appt.patient.lastName}`.trim());
@@ -101,6 +145,35 @@ export const KineSessionView: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchPatientDocuments = async (patientId: string) => {
+    try {
+      setDocumentsLoading(true);
+      setDocumentsError(null);
+      const response = await apiClient.get(`documents/patient/${patientId}`);
+      setPatientDocuments(Array.isArray(response.data) ? response.data : []);
+    } catch (error: any) {
+      const message = error?.response?.data?.message || 'Impossible de charger les documents du patient';
+      setDocumentsError(message);
+      toast.error(message);
+    } finally {
+      setDocumentsLoading(false);
+    }
+  };
+
+  const openDocumentsModal = (patient: Appointment['patient']) => {
+    if (!patient?._id) return;
+    const patientName = `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || 'Patient';
+    setDocumentsModal({ isOpen: true, patientId: patient._id, patientName });
+    setPatientDocuments([]);
+    fetchPatientDocuments(patient._id);
+  };
+
+  const closeDocumentsModal = () => {
+    setDocumentsModal({ isOpen: false, patientId: '', patientName: '' });
+    setPatientDocuments([]);
+    setDocumentsError(null);
   };
 
   const filteredAppointments = useMemo(() => {
@@ -218,8 +291,75 @@ export const KineSessionView: React.FC = () => {
               ) : (
                 <p className="text-sm text-gray-500">Aucun paiement enregistré pour cette séance.</p>
               )}
+
+              <button
+                type="button"
+                onClick={() => openDocumentsModal(appt.patient)}
+                className="mt-4 inline-flex items-center justify-center w-full px-3 py-2 text-sm font-medium text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg border border-primary-100"
+              >
+                <FileText className="w-4 h-4 mr-2" /> Voir les documents du patient
+              </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {documentsModal.isOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl bg-white rounded-xl shadow-xl border border-gray-200 max-h-[80vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-semibold text-secondary-900">Documents de {documentsModal.patientName}</h2>
+                <p className="text-sm text-secondary-500">Accédez aux fichiers partagés par l'équipe administrative</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDocumentsModal}
+                className="text-secondary-500 hover:text-secondary-900"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {documentsLoading ? (
+                <p className="text-center text-secondary-500">Chargement des documents...</p>
+              ) : documentsError ? (
+                <p className="text-center text-red-500">{documentsError}</p>
+              ) : patientDocuments.length === 0 ? (
+                <p className="text-center text-secondary-500">Aucun document disponible pour ce patient.</p>
+              ) : (
+                patientDocuments.map((document) => (
+                  <div
+                    key={document._id}
+                    className="border border-gray-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                  >
+                    <div>
+                      <p className="font-semibold text-secondary-900">{document.title || document.fileName}</p>
+                      <p className="text-sm text-secondary-500">
+                        {getCategoryLabel(document.category)} •{' '}
+                        {document.uploadDate ? new Date(document.uploadDate).toLocaleDateString('fr-FR') : 'Date inconnue'}
+                      </p>
+                      {document.description && (
+                        <p className="mt-1 text-xs text-secondary-500 flex items-start gap-1">
+                          <Info className="w-3 h-3 text-secondary-400 mt-0.5" />
+                          <span>{document.description}</span>
+                        </p>
+                      )}
+                    </div>
+                    <a
+                      href={buildDownloadUrl(apiBaseUrl, document.filePath)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center px-3 py-2 text-sm font-medium text-secondary-700 border border-gray-200 rounded-lg hover:bg-gray-50"
+                    >
+                      <Download className="w-4 h-4 mr-2" /> Télécharger
+                    </a>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
