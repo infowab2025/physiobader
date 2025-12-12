@@ -17,6 +17,20 @@ import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 
+type TemporaryAssignmentInfo = {
+  _id: string;
+  start: string;
+  end: string;
+  status: 'scheduled' | 'active' | 'completed' | 'cancelled';
+  reason?: string;
+  notes?: string;
+  fromKine?: {
+    _id?: string;
+    firstName?: string;
+    lastName?: string;
+  };
+};
+
 interface Patient {
   _id: string;
   patientNumber?: number;
@@ -35,7 +49,15 @@ interface Patient {
   nombreDeSeance?: number;
   pathologies?: { name: string; description: string; }[];
   createdAt: string;
+  temporaryAssignment?: TemporaryAssignmentInfo;
 }
+
+const assignmentStatusLabels: Record<TemporaryAssignmentInfo['status'], string> = {
+  scheduled: 'à venir',
+  active: 'en cours',
+  completed: 'terminée',
+  cancelled: 'annulée'
+};
 
 export const KinePatientList: React.FC = () => {
   const { user } = useAuth();
@@ -50,6 +72,20 @@ export const KinePatientList: React.FC = () => {
   const [selectedPatientForPayments, setSelectedPatientForPayments] = useState<Patient | null>(null);
   const [services, setServices] = useState<any[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
+
+  const formatDateTime = (value: string) => {
+    try {
+      return new Intl.DateTimeFormat('fr-FR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(new Date(value));
+    } catch (error) {
+      return value;
+    }
+  };
 
   useEffect(() => {
     fetchPatients();
@@ -187,8 +223,22 @@ export const KinePatientList: React.FC = () => {
         ) : filteredPatients.length === 0 ? (
           <div className="col-span-full text-center py-8 text-gray-500">Aucun patient trouvé</div>
         ) : (
-          filteredPatients.map((patient) => (
-            <div key={patient._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+          filteredPatients.map((patient) => {
+            const isTemporary = Boolean(patient.temporaryAssignment);
+            const assignment = patient.temporaryAssignment;
+            const replacementLabel = assignment?.fromKine
+              ? `${assignment.fromKine.firstName || ''} ${assignment.fromKine.lastName || ''}`.trim() || 'kiné titulaire'
+              : 'kiné titulaire';
+            const statusLabel = assignment ? assignmentStatusLabels[assignment.status] : '';
+            return (
+            <div
+              key={patient._id}
+              className={`bg-white rounded-lg p-6 shadow-sm transition-shadow ${
+                isTemporary
+                  ? 'border-primary-200 ring-1 ring-primary-100 hover:shadow-primary-100'
+                  : 'border-gray-200 hover:shadow-lg'
+              }`}
+            >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center space-x-3">
                   <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
@@ -233,11 +283,25 @@ export const KinePatientList: React.FC = () => {
                                                       </button>
                                                     </div>
                                                   </div>
-                                                  <div className="space-y-2 mb-4">
-                                                    {patient.patientNumber && (
-                                                      <div className="flex items-center text-sm font-medium text-secondary-800">
-                                                        <UserCheck className="w-4 h-4 mr-2 text-blue-500" />
-                                                        Patient N° {patient.patientNumber}
+                <div className="space-y-2 mb-4">
+                  {assignment && (
+                    <div className="flex items-start gap-2 rounded-lg border border-primary-100 bg-primary-50 px-3 py-2">
+                      <AlertTriangle className="w-4 h-4 text-primary-500 mt-0.5" />
+                      <div className="text-sm text-primary-900">
+                        <p className="font-semibold">Affectation temporaire ({statusLabel})</p>
+                        <p className="text-xs text-primary-800">
+                          Remplacement de {replacementLabel} du {formatDateTime(assignment.start)} au {formatDateTime(assignment.end)}
+                        </p>
+                        {assignment.reason && (
+                          <p className="text-xs text-primary-700 mt-1">Motif: {assignment.reason}</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {patient.patientNumber && (
+                    <div className="flex items-center text-sm font-medium text-secondary-800">
+                      <UserCheck className="w-4 h-4 mr-2 text-blue-500" />
+                      Patient N° {patient.patientNumber}
                                                       </div>
                                                     )}
                                                     <div className="flex items-center text-sm text-secondary-600">
@@ -289,10 +353,11 @@ export const KinePatientList: React.FC = () => {
                                                       </span>
                                                     </div>
                                                   </div>
-                                                </div>
-                                              ))
-                                            )}
-                                          </div>
+            </div>
+          );
+          })
+        )}
+      </div>
                                     
                                           {/* Appointment Scheduling Modal */}
                                           {showAppointmentModal && selectedPatientForAppointment && (

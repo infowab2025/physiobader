@@ -40,6 +40,7 @@ import { RoomManagement } from '../../components/Admin/RoomManagement';
 import { useAuth } from '../../contexts/AuthContext';
 import { BilanManagement } from '../../components/Bilans/BilanManagement';
 import { MessagingCenter } from '../../components/Messaging/MessagingCenter';
+import { TemporaryAssignmentManager } from '../../components/Admin/TemporaryAssignmentManager';
 
 interface DashboardStats {
   totalPatients: number;
@@ -263,6 +264,7 @@ export const AdminDashboard: React.FC = () => {
       <Route path="doctors" element={<DoctorManagement />} />
       <Route path="equipment" element={<EquipmentManagement />} />
       <Route path="planning" element={<AppointmentCalendar />} />
+      <Route path="temporary-assignments" element={<TemporaryAssignmentManager />} />
       <Route path="consultations" element={<BilanManagement context="admin" />} />
       <Route path="ordonnance-requests" element={<OrdonnanceRequests />} />
       <Route path="billing" element={<PaymentSystem />} />

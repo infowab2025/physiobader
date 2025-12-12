@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const TemporaryAssignment = require('../models/TemporaryAssignment');
 const { normalizePhoneNumber } = require('../utils/phone');
 
 // @desc    Get all users
@@ -248,15 +249,66 @@ const getPatients = async (req, res) => {
 // @access  Private (Kine only)
 const getMyPatients = async (req, res) => {
   try {
-    const patients = await User.find({
-      role: 'patient',
-      assignedKine: req.user._id,
-      isActive: true
-    })
-    .select('-password')
-    .populate('assignedKine', 'firstName lastName')
-    .populate('preferredServices', 'name category')
-    .sort({ lastName: 1, firstName: 1 });
+    const [permanentPatients, temporaryAssignments] = await Promise.all([
+      User.find({
+        role: 'patient',
+        assignedKine: req.user._id,
+        isActive: true
+      })
+        .select('-password')
+        .populate('assignedKine', 'firstName lastName')
+        .populate('preferredServices', 'name category'),
+      TemporaryAssignment.find({
+        toKine: req.user._id,
+        status: { $in: ['scheduled', 'active'] }
+      })
+        .populate({
+          path: 'patient',
+          match: { isActive: true },
+          select: 'firstName lastName email phone birthDate address assignedKine preferredServices nombreDeSeance pathologies createdAt patientNumber isActive',
+          populate: [
+            { path: 'assignedKine', select: 'firstName lastName' },
+            { path: 'preferredServices', select: 'name category' }
+          ]
+        })
+        .populate('fromKine', 'firstName lastName email phone specialization')
+    ]);
+
+    const patientMap = new Map();
+
+    permanentPatients.forEach((patientDoc) => {
+      const patient = patientDoc.toObject();
+      patientMap.set(String(patient._id), patient);
+    });
+
+    temporaryAssignments.forEach((assignment) => {
+      if (!assignment.patient) {
+        return;
+      }
+      const patientDoc = assignment.patient;
+      const patient = typeof patientDoc.toObject === 'function' ? patientDoc.toObject() : patientDoc;
+      const existing = patientMap.get(String(patient._id)) || patient;
+      existing.temporaryAssignment = {
+        _id: assignment._id,
+        start: assignment.start,
+        end: assignment.end,
+        status: assignment.status,
+        reason: assignment.reason,
+        notes: assignment.notes,
+        fromKine: assignment.fromKine
+          ? typeof assignment.fromKine.toObject === 'function'
+            ? assignment.fromKine.toObject()
+            : assignment.fromKine
+          : undefined,
+      };
+      patientMap.set(String(patient._id), existing);
+    });
+
+    const patients = Array.from(patientMap.values()).sort((a, b) => {
+      const lastNameCompare = (a.lastName || '').localeCompare(b.lastName || '', 'fr', { sensitivity: 'base' });
+      if (lastNameCompare !== 0) return lastNameCompare;
+      return (a.firstName || '').localeCompare(b.firstName || '', 'fr', { sensitivity: 'base' });
+    });
 
     res.json(patients);
   } catch (error) {

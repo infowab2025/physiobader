@@ -25,6 +25,7 @@ const adminRoutes = require('./routes/admin');
 const bilanRoutes = require('./routes/bilans');
 const reservationRoutes = require('./routes/reservations');
 const invoiceRoutes = require('./routes/invoices');
+const temporaryAssignmentRoutes = require('./routes/temporaryAssignments');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 const { startReservationWatcher } = require('./services/reservationWatcher');
@@ -200,6 +201,7 @@ app.use('/api/devices', deviceRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/bilans', bilanRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/temporary-assignments', temporaryAssignmentRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

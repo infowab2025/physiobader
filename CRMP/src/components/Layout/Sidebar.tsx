@@ -28,7 +28,8 @@ import {
   Upload,
   X,
   AlertTriangle,
-  Trophy
+  Trophy,
+  ArrowLeftRight
 } from 'lucide-react';import logo from '../../public/imagephysio.png';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -42,6 +43,7 @@ const adminMenuItems = [
   { icon: Package, label: 'Gestion Services', path: '/admin/services' },
   { icon: Home, label: 'Gestion Salles', path: '/admin/rooms' },
   { icon: Calendar, label: 'Planning Global', path: '/admin/planning' },
+  { icon: ArrowLeftRight, label: 'Affectations temporaires', path: '/admin/temporary-assignments' },
   { icon: FileText, label: 'Documents Patients', path: '/admin/ordonnance-requests' },
   { icon: ClipboardList, label: 'Bilans Consultation', path: '/admin/consultations' },
   { icon: CreditCard, label: 'Facturation', path: '/admin/billing' },
