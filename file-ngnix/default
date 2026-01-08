@@ -1,0 +1,50 @@
+server {
+    listen 80;
+    server_name 35.233.62.33;
+
+    #################################################################
+    # CRM FRONT (Vite Dev port 3000)
+    #################################################################
+    location /crm/ {
+        proxy_pass http://localhost:3000/;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    #################################################################
+    # CRM API (Node port 7000)
+    #################################################################
+    location /crm-api/ {
+        proxy_pass http://localhost:7000/;
+        proxy_http_version 1.1;
+    }
+
+    #################################################################
+    # CRMP FRONT (Vite Dev port 4000)
+    #################################################################
+    location /crmp/ {
+        proxy_pass http://localhost:4000/;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    #################################################################
+    # CRMP API (Node port 9000)
+    #################################################################
+    location /crmp-api/ {
+        proxy_pass http://localhost:9000/;
+        proxy_http_version 1.1;
+    }
+}
