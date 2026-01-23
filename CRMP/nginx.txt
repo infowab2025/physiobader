@@ -1,6 +1,6 @@
 server {
     listen 80;
-    server_name 35.233.62.33;
+    server_name 154.146.250.249;
 
     # Client React (Vite)
     location / {

@@ -22,7 +22,7 @@ export default function LogicielPage() {
               <h3 className="text-2xl font-bold text-white mb-4">Application Web</h3>
               <p className="text-gray-400 mb-6">Accédez à notre CRM directement depuis votre navigateur. Aucune installation requise.</p>
               <a
-                href="http://35.233.62.33:5173/" // Replace with actual URL
+                href="http://154.146.250.249:5173/" // Replace with actual URL
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-auto bg-red-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-red-700 transition-colors duration-300 flex items-center"
