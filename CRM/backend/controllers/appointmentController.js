@@ -5,13 +5,8 @@ const Service = require('../models/Service');
 const Room = require('../models/Room');
 const Equipment = require('../models/Equipment');
 const KineUnavailability = require('../models/KineUnavailability');
-const Notification = require('../models/Notification');
-const {
-  queueConfirmationNotification,
-  ensureReminderNotification,
-  refreshAppointmentSummary,
-  getNotificationSummaryForAppointments
-} = require('../services/outboundNotificationService');
+
+const { sendWhatsAppConfirmation } = require('../services/infobipService');
 
 const minutesToMs = (minutes = 0) => Number(minutes) * 60 * 1000;
 
@@ -72,16 +67,9 @@ const getAppointments = async (req, res) => {
       .skip((page - 1) * limit);
 
     const total = await Appointment.countDocuments(filter);
-    const appointmentIds = appointments.map((appt) => appt._id);
-    const summaryMap = await getNotificationSummaryForAppointments(appointmentIds);
 
     const serializedAppointments = appointments.map((appointment) => {
-      const plain = appointment.toObject ? appointment.toObject({ virtuals: true }) : appointment;
-      const summary = summaryMap[appointment._id.toString()] || {};
-      return {
-        ...plain,
-        notificationSummary: summary
-      };
+      return appointment.toObject ? appointment.toObject({ virtuals: true }) : appointment;
     });
 
     res.json({
@@ -203,16 +191,13 @@ const createAppointment = async (req, res) => {
       { path: 'equipment', select: 'name status' }
     ]);
 
-    await queueConfirmationNotification(appointment);
-    await ensureReminderNotification(appointment);
-    const summary = await refreshAppointmentSummary(appointment._id);
-
-    const appointmentData = appointment.toObject({ virtuals: true });
-    appointmentData.notificationSummary = summary;
+    sendWhatsAppConfirmation(appointment).catch(err => {
+      console.error('WhatsApp notification failed:', err?.message || err);
+    });
 
     res.status(201).json({
       message: 'Appointment created successfully',
-      appointment: appointmentData
+      appointment: appointment.toObject({ virtuals: true })
     });
   } catch (error) {
     console.error('Create appointment error:', error);
@@ -321,17 +306,15 @@ const updateAppointment = async (req, res) => {
       { path: 'equipment', select: 'name status' }
     ]);
 
-    let appointmentData = null;
     if (updatedAppointment) {
-      await ensureReminderNotification(updatedAppointment);
-      const summary = await refreshAppointmentSummary(updatedAppointment._id);
-      appointmentData = updatedAppointment.toObject({ virtuals: true });
-      appointmentData.notificationSummary = summary;
+      sendWhatsAppConfirmation(updatedAppointment).catch(err => {
+        console.error('WhatsApp notification failed on update:', err?.message || err);
+      });
     }
 
     res.json({
       message: 'Appointment updated successfully',
-      appointment: appointmentData || updatedAppointment
+      appointment: updatedAppointment ? updatedAppointment.toObject({ virtuals: true }) : null
     });
   } catch (error) {
     console.error('Update appointment error:', error);
@@ -389,22 +372,16 @@ const getAppointmentById = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const [summary, notifications] = await Promise.all([
-      refreshAppointmentSummary(appointment._id),
-      Notification.find({ channel: 'whatsapp', appointment: appointment._id })
-        .sort({ createdAt: -1 })
-        .lean()
-    ]);
-
-    const appointmentData = appointment.toObject({ virtuals: true });
-    appointmentData.notificationSummary = summary;
-    appointmentData.notifications = notifications;
-
-    res.json(appointmentData);
-  } catch (error) {
-    console.error('Get appointment by ID error:', error);
-    res.status(500).json({ message: 'Server error' });
+res.json(appointment.toObject({ virtuals: true }));
   }
+};
+
+module.exports = {
+  getAppointments,
+  createAppointment,
+  getAppointmentById,
+  updateAppointment,
+  deleteAppointment
 };
 
 const sendAppointmentNotification = async (req, res) => {

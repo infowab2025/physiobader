@@ -1,4 +1,3 @@
-const { processPendingNotifications } = require('./outboundNotificationService');
 const { sendDailyPushReminders } = require('./dailyReminderService');
 
 const DEFAULT_INTERVAL_MS = Number(process.env.REMINDER_WORKER_INTERVAL_MS || 60_000);
@@ -13,7 +12,6 @@ const runWorkerCycle = async () => {
 
   isProcessing = true;
   try {
-    await processPendingNotifications();
     await sendDailyPushReminders();
   } catch (error) {
     console.error('Reminder scheduler cycle error:', error?.message || error);

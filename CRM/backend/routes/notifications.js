@@ -3,9 +3,7 @@ const { auth } = require('../middleware/auth');
 const {
   getNotifications,
   markAsRead,
-  deleteNotification,
-  retryNotification,
-  resolveNotification
+  deleteNotification
 } = require('../controllers/notificationController');
 
 const router = express.Router();
@@ -22,16 +20,6 @@ router.get('/', getNotifications);
 // @desc    Mark a specific notification as read
 // @access  Private
 router.put('/:id/read', markAsRead);
-
-// @route   POST /api/notifications/:id/retry
-// @desc    Retry a WhatsApp notification (admin only)
-// @access  Private
-router.post('/:id/retry', retryNotification);
-
-// @route   PATCH /api/notifications/:id/resolve
-// @desc    Resolve a WhatsApp notification (admin only)
-// @access  Private
-router.patch('/:id/resolve', resolveNotification);
 
 // @route   DELETE /api/notifications/:id
 // @desc    Delete a specific notification

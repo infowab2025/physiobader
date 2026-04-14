@@ -13,7 +13,6 @@ import {
   Phone,
   Mail,
   Eye,
-  MessageCircle,
   Bell
 } from 'lucide-react';
 import { apiClient } from '../../contexts/AuthContext';
@@ -123,7 +122,6 @@ export const AppointmentManagement: React.FC = () => {
     notes: '',
     discount: 0
   });
-  const [sendingWhatsAppId, setSendingWhatsAppId] = useState<string | null>(null);
 
   const refreshSelectedAppointment = async (appointmentId: string) => {
     try {
@@ -238,29 +236,6 @@ export const AppointmentManagement: React.FC = () => {
       fetchAppointments();
     } catch (error) {
       toast.error('Erreur lors de la suppression');
-    }
-  };
-
-  const handleSendWhatsApp = async (appointmentId: string) => {
-    try {
-      setSendingWhatsAppId(appointmentId);
-      const response = await apiClient.post(`appointments/${appointmentId}/notify`);
-      const message: string = response.data?.message || 'Notification WhatsApp traitée';
-
-      if (response.status === 200) {
-        toast.success(message);
-      } else {
-        toast(message, { icon: 'ℹ️' });
-      }
-
-      await fetchAppointments();
-      if (selectedAppointment && selectedAppointment._id === appointmentId) {
-        await refreshSelectedAppointment(appointmentId);
-      }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Envoi WhatsApp impossible');
-    } finally {
-      setSendingWhatsAppId(null);
     }
   };
 
@@ -526,36 +501,6 @@ export const AppointmentManagement: React.FC = () => {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        {(() => {
-                          const confirmationSummary = appointment.notificationSummary?.confirmation;
-                          const confirmationStatus = confirmationSummary?.status;
-                          const isFailed = confirmationStatus === 'failed';
-                          const isSent = confirmationStatus === 'sent';
-                          const titleLabel = isSent
-                            ? 'Dernier envoi réussi'
-                            : isFailed
-                              ? confirmationSummary?.error || 'Dernier envoi échoué'
-                              : 'Envoyer sur WhatsApp';
-
-                          return (
-                            <button
-                              onClick={() => handleSendWhatsApp(appointment._id)}
-                              className={`text-green-600 hover:text-green-800 disabled:opacity-50 ${isFailed ? 'animate-pulse' : ''}`}
-                              title={titleLabel}
-                              disabled={sendingWhatsAppId === appointment._id}
-                            >
-                              <MessageCircle className={`w-4 h-4 ${isSent ? 'text-green-600' : ''}`} />
-                            </button>
-                          );
-                        })()}
-                        {(() => {
-                          const meta = getSummaryMeta(appointment.notificationSummary?.confirmation);
-                          return (
-                            <div className={`mt-2 text-xs ${meta.color}`}>
-                              {meta.label}
-                            </div>
-                          );
-                        })()}
                         <button
                           onClick={() => setEditingAppointment(appointment)}
                           className="text-primary-600 hover:text-primary-900"
@@ -1019,13 +964,6 @@ export const AppointmentManagement: React.FC = () => {
 
             <div className="mt-6 flex justify-end">
               <div className="flex space-x-3">
-                <button
-                  onClick={() => handleSendWhatsApp(selectedAppointment._id)}
-                  className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
-                  disabled={sendingWhatsAppId === selectedAppointment._id}
-                >
-                  {sendingWhatsAppId === selectedAppointment._id ? 'Envoi...' : 'Envoyer WhatsApp'}
-                </button>
                 <button
                   onClick={() => setSelectedAppointment(null)}
                   className="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition-colors"

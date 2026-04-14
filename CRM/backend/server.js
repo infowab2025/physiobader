@@ -27,7 +27,6 @@ const reservationRoutes = require('./routes/reservations');
 const invoiceRoutes = require('./routes/invoices');
 const temporaryAssignmentRoutes = require('./routes/temporaryAssignments');
 const { startReminderScheduler } = require('./services/reminderScheduler');
-const { verifyTwilioCredentials } = require('./services/whatsappService');
 const { startReservationWatcher } = require('./services/reservationWatcher');
 const ensureDefaultAdminAccount = async () => {
   try {
@@ -156,7 +155,6 @@ async function startServer() {
   try {
     startReminderScheduler();
     startReservationWatcher();
-    verifyTwilioCredentials().catch(() => {});
   } catch (error) {
     console.error('Failed to start reminder scheduler:', error.message || error);
   }
