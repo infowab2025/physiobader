@@ -372,7 +372,10 @@ const getAppointmentById = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-res.json(appointment.toObject({ virtuals: true }));
+    res.json(appointment.toObject({ virtuals: true }));
+  } catch (error) {
+console.error('Get appointment by ID error:', error);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -455,6 +458,5 @@ module.exports = {
   createAppointment,
   getAppointmentById,
   updateAppointment,
-  deleteAppointment,
-  sendAppointmentNotification
+  deleteAppointment
 };
