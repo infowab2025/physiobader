@@ -191,8 +191,9 @@ const createAppointment = async (req, res) => {
       { path: 'equipment', select: 'name status' }
     ]);
 
+    console.log('🔔 Attempting to send WhatsApp confirmation for appointment:', appointment._id);
     sendWhatsAppConfirmation(appointment).catch(err => {
-      console.error('WhatsApp notification failed:', err?.message || err);
+      console.error('❌ WhatsApp notification failed:', err?.message || err);
     });
 
     res.status(201).json({
@@ -307,9 +308,12 @@ const updateAppointment = async (req, res) => {
     ]);
 
     if (updatedAppointment) {
+      console.log('🔔 Attempting to send WhatsApp confirmation for UPDATED appointment:', updatedAppointment._id);
       sendWhatsAppConfirmation(updatedAppointment).catch(err => {
-        console.error('WhatsApp notification failed on update:', err?.message || err);
+        console.error('❌ WhatsApp notification failed on update:', err?.message || err);
       });
+    } else {
+      console.warn('⚠️ Updated appointment not found, skipping WhatsApp notification');
     }
 
     res.json({

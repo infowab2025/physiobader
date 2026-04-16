@@ -44,10 +44,12 @@ const sendWhatsAppMessage = async (to, content) => {
     throw new Error('Invalid phone number');
   }
 
+  const fromNumber = INFOBIP_WHATSAPP_FROM;
+
   const client = createInfobipClient();
 
   const payload = {
-    from: INFOBIP_WHATSAPP_FROM,
+    from: fromNumber,
     to: toNumber,
     content: {
       type: 'text',
@@ -55,15 +57,37 @@ const sendWhatsAppMessage = async (to, content) => {
     }
   };
 
+  console.log('='.repeat(60));
+  console.log('📱 WHATSAPP MESSAGE DEBUG INFO');
+  console.log('='.repeat(60));
+  console.log(`📤 FROM (Expéditeur): ${fromNumber}`);
+  console.log(`📥 TO (Destinataire):  ${toNumber}`);
+  console.log(`✍️  MESSAGE CONTENT:`);
+  console.log('-'.repeat(60));
+  console.log(content);
+  console.log('-'.repeat(60));
+  console.log(`🌐 API URL: ${INFOBIP_BASE_URL}/whatsapp/1/message`);
+  console.log(`🔑 API Key: ${INFOBIP_API_KEY.substring(0, 12)}...`);
+  console.log('='.repeat(60));
+
   try {
     const response = await client.post('/whatsapp/1/message', payload);
+    console.log('✅ WhatsApp message sent successfully');
+    console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || 'N/A'}`);
+    console.log(`   Full Response:`, JSON.stringify(response.data, null, 2));
     return {
       success: true,
       messageId: response.data?.messages?.[0]?.messageId,
       response: response.data
     };
   } catch (error) {
-    const errorMessage = error.response?.data?.requestError?.serviceException?.message 
+    console.error('❌ Failed to send WhatsApp message');
+    console.error(`   Error: ${error.message}`);
+    if (error.response) {
+      console.error(`   Status: ${error.response.status}`);
+      console.error(`   Response Data:`, JSON.stringify(error.response.data, null, 2));
+    }
+    const errorMessage = error.response?.data?.requestError?.serviceException?.message
       || error.response?.data?.requestError?.actionException?.message
       || error.message;
     throw new Error(errorMessage);
@@ -71,8 +95,14 @@ const sendWhatsAppMessage = async (to, content) => {
 };
 
 const sendWhatsAppConfirmation = async (appointment) => {
+  console.log('='.repeat(60));
+  console.log('🔔 WHATSAPP CONFIRMATION DEBUG');
+  console.log('='.repeat(60));
+
   if (!appointment?.patient?.phone) {
-    console.warn('Cannot send WhatsApp confirmation: patient phone not found');
+    console.warn('⚠️ Cannot send WhatsApp confirmation: patient phone not found');
+    console.log(`   Appointment ID: ${appointment?._id || 'N/A'}`);
+    console.log(`   Patient: ${appointment?.patient?.firstName || 'N/A'} ${appointment?.patient?.lastName || ''}`);
     return null;
   }
 
@@ -86,6 +116,12 @@ const sendWhatsAppConfirmation = async (appointment) => {
     year: 'numeric'
   }) : '';
   const timeStr = appointment.time || '';
+
+  console.log(`   Appointment ID: ${appointment._id}`);
+  console.log(`   Recipient: ${patientName} (${appointment.patient.phone})`);
+  console.log(`   Date: ${dateStr}, Time: ${timeStr}`);
+  console.log(`   Kine: ${kineName}`);
+  console.log(`   Service: ${serviceName}`);
 
   const message = `Bonjour ${patientName},
 
@@ -101,19 +137,30 @@ En cas d'empêchement, merci de nous contacter.
 À bientôt,
 Votre équipe KinéCare`;
 
+  console.log(`   Message Preview: ${message.substring(0, 100)}...`);
+
   try {
     const result = await sendWhatsAppMessage(appointment.patient.phone, message);
-    console.log(`WhatsApp confirmation sent to ${appointment.patient.phone}:`, result.messageId);
+    console.log('✅ WhatsApp confirmation sent successfully');
     return result;
   } catch (error) {
-    console.error('Failed to send WhatsApp confirmation:', error.message);
+    console.error('❌ Failed to send WhatsApp confirmation');
+    console.error(`   Error: ${error.message}`);
     throw error;
+  } finally {
+    console.log('='.repeat(60));
   }
 };
 
 const sendWhatsAppReminder = async (appointment) => {
+  console.log('='.repeat(60));
+  console.log('🔔 WHATSAPP REMINDER DEBUG');
+  console.log('='.repeat(60));
+
   if (!appointment?.patient?.phone) {
-    console.warn('Cannot send WhatsApp reminder: patient phone not found');
+    console.warn('⚠️ Cannot send WhatsApp reminder: patient phone not found');
+    console.log(`   Appointment ID: ${appointment?._id || 'N/A'}`);
+    console.log(`   Patient: ${appointment?.patient?.firstName || 'N/A'} ${appointment?.patient?.lastName || ''}`);
     return null;
   }
 
@@ -128,6 +175,12 @@ const sendWhatsAppReminder = async (appointment) => {
   }) : '';
   const timeStr = appointment.time || '';
 
+  console.log(`   Appointment ID: ${appointment._id}`);
+  console.log(`   Recipient: ${patientName} (${appointment.patient.phone})`);
+  console.log(`   Date: ${dateStr}, Time: ${timeStr}`);
+  console.log(`   Kine: ${kineName}`);
+  console.log(`   Service: ${serviceName}`);
+
   const message = `Rappel ${patientName},
 
 Votre rendez-vous arrive bientôt :
@@ -141,13 +194,18 @@ N'oubliez pas votre rendez-vous !
 
 KinéCare`;
 
+  console.log(`   Message Preview: ${message.substring(0, 100)}...`);
+
   try {
     const result = await sendWhatsAppMessage(appointment.patient.phone, message);
-    console.log(`WhatsApp reminder sent to ${appointment.patient.phone}:`, result.messageId);
+    console.log('✅ WhatsApp reminder sent successfully');
     return result;
   } catch (error) {
-    console.error('Failed to send WhatsApp reminder:', error.message);
+    console.error('❌ Failed to send WhatsApp reminder');
+    console.error(`   Error: ${error.message}`);
     throw error;
+  } finally {
+    console.log('='.repeat(60));
   }
 };
 
