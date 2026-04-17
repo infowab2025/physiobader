@@ -59,20 +59,52 @@ async function sendWhatsAppMessage(to, content) {
   console.log('-'.repeat(60));
 
   const endpointsList = [
-    '/messages',
-    '/conversation/1/message',
-    '/cc/1/whatsapp',
-    '/whatsapp/1/message',
-    '/whatsapp/v1/message',
-    '/whatsapp/message',
-    '/api/v2/whatsapp/message'
+    '/sms/v2/text/advanced',
+    '/sms/v2/text',
+    '/sms/1/text/advanced',
+    '/sms/text/advanced',
+    '/sms/message',
+    '/v2/messages',
+    '/messages'
   ];
 
   const payloadVariants = [
-    { messages: [{ from: fromNumber, to: toNumber, content: { type: 'text', text: content } }] },
-    { from: fromNumber, to: toNumber, content: { type: 'text', text: content } },
-    { from: fromNumber, to: toNumber, text: content },
-    { channel: 'whatsapp', from: fromNumber, to: toNumber, content: { type: 'text', text: content } }
+    {
+      messages: [{
+        from: fromNumber,
+        to: toNumber,
+        text: content,
+        channel: 'whatsapp',
+        validityPeriod: 3600
+      }]
+    },
+    {
+      from: fromNumber,
+      to: toNumber,
+      text: content,
+      channel: 'whatsapp'
+    },
+    {
+      messages: [{
+        from: fromNumber,
+        to: toNumber,
+        content: {
+          type: 'text',
+          text: content
+        },
+        channel: 'whatsapp'
+      }]
+    },
+    {
+      from: fromNumber,
+      to: toNumber,
+      content: {
+        type: 'text',
+        text: content
+      },
+      channel: 'whatsapp',
+      sendAt: new Date().toISOString()
+    }
   ];
 
   let finalResponse = null;
