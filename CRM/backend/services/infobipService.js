@@ -26,6 +26,7 @@ const formatPhoneNumber = (phone) => {
 const createInfobipClient = () => {
   return axios.create({
     baseURL: INFOBIP_BASE_URL,
+    timeout: 30000,
     headers: {
       'Authorization': `App ${INFOBIP_API_KEY}`,
       'Content-Type': 'application/json',
@@ -48,15 +49,6 @@ const sendWhatsAppMessage = async (to, content) => {
 
   const client = createInfobipClient();
 
-  const payload = {
-    from: fromNumber,
-    to: toNumber,
-    content: {
-      type: 'text',
-      text: content
-    }
-  };
-
   console.log('='.repeat(60));
   console.log('📱 WHATSAPP MESSAGE DEBUG INFO');
   console.log('='.repeat(60));
@@ -66,32 +58,62 @@ const sendWhatsAppMessage = async (to, content) => {
   console.log('-'.repeat(60));
   console.log(content);
   console.log('-'.repeat(60));
-  console.log(`🌐 API URL: ${INFOBIP_BASE_URL}/whatsapp/1/message`);
-  console.log(`🔑 API Key: ${INFOBIP_API_KEY.substring(0, 12)}...`);
+
+  let response;
+  const endpointsToTry = [
+    '/whatsapp/1/message',
+    '/whatsapp/v1/message',
+    '/whatsapp/message',
+    '/api/v2/whatsapp/message'
+  ];
+
+  let lastError = null;
+
+  for (const endpoint of endpointsToTry) {
+    console.log(`🌐 Essaye endpoint: ${endpoint}`);
+
+    const payload = {
+      from: fromNumber,
+      to: toNumber,
+      content: {
+        type: 'text',
+        text: content
+      }
+    };
+
+    try {
+      response = await client.post(endpoint, payload);
+      console.log('✅ WhatsApp message sent successfully');
+      console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || response.data?.messageId || 'N/A'}`);
+      console.log(`   Response:`, JSON.stringify(response.data, null, 2));
+      break;
+    } catch (error) {
+      lastError = error;
+      console.error(`❌ Endpoint ${endpoint} failed: ${error.message}`);
+      if (error.response) {
+        console.error(`   Status: ${error.response.status}`);
+        console.error(`   Response:`, JSON.stringify(error.response.data, null, 2));
+      }
+      if (error.response?.status === 404) continue;
+      throw error;
+    }
+  }
+
+  if (!response) {
+    throw new Error(`Tous les endpoints WhatsApp ont échoué. Dernière erreur: ${lastError?.message}`);
+  }
+
   console.log('='.repeat(60));
 
-  try {
-    const response = await client.post('/whatsapp/1/message', payload);
-    console.log('✅ WhatsApp message sent successfully');
-    console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || 'N/A'}`);
-    console.log(`   Full Response:`, JSON.stringify(response.data, null, 2));
-    return {
-      success: true,
-      messageId: response.data?.messages?.[0]?.messageId,
-      response: response.data
-    };
-  } catch (error) {
-    console.error('❌ Failed to send WhatsApp message');
-    console.error(`   Error: ${error.message}`);
-    if (error.response) {
-      console.error(`   Status: ${error.response.status}`);
-      console.error(`   Response Data:`, JSON.stringify(error.response.data, null, 2));
-    }
-    const errorMessage = error.response?.data?.requestError?.serviceException?.message
-      || error.response?.data?.requestError?.actionException?.message
-      || error.message;
-    throw new Error(errorMessage);
-  }
+  const messageId = response.data?.messages?.[0]?.messageId 
+    || response.data?.MessageId 
+    || response.data?.messageId;
+
+  return {
+    success: true,
+    messageId: messageId || `infobip_${Date.now()}`,
+    response: response.data
+  };
 };
 
 const sendWhatsAppConfirmation = async (appointment) => {
@@ -119,6 +141,7 @@ const sendWhatsAppConfirmation = async (appointment) => {
 
   console.log(`   Appointment ID: ${appointment._id}`);
   console.log(`   Recipient: ${patientName} (${appointment.patient.phone})`);
+  console.log(`   Phone formatted: ${formatPhoneNumber(appointment.patient.phone)}`);
   console.log(`   Date: ${dateStr}, Time: ${timeStr}`);
   console.log(`   Kine: ${kineName}`);
   console.log(`   Service: ${serviceName}`);
@@ -142,6 +165,7 @@ Votre équipe KinéCare`;
   try {
     const result = await sendWhatsAppMessage(appointment.patient.phone, message);
     console.log('✅ WhatsApp confirmation sent successfully');
+    console.log(`   Message ID: ${result.messageId}`);
     return result;
   } catch (error) {
     console.error('❌ Failed to send WhatsApp confirmation');
@@ -177,6 +201,7 @@ const sendWhatsAppReminder = async (appointment) => {
 
   console.log(`   Appointment ID: ${appointment._id}`);
   console.log(`   Recipient: ${patientName} (${appointment.patient.phone})`);
+  console.log(`   Phone formatted: ${formatPhoneNumber(appointment.patient.phone)}`);
   console.log(`   Date: ${dateStr}, Time: ${timeStr}`);
   console.log(`   Kine: ${kineName}`);
   console.log(`   Service: ${serviceName}`);
@@ -199,6 +224,7 @@ KinéCare`;
   try {
     const result = await sendWhatsAppMessage(appointment.patient.phone, message);
     console.log('✅ WhatsApp reminder sent successfully');
+    console.log(`   Message ID: ${result.messageId}`);
     return result;
   } catch (error) {
     console.error('❌ Failed to send WhatsApp reminder');
