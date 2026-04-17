@@ -61,9 +61,11 @@ const sendWhatsAppMessage = async (to, content) => {
 
   let response;
   const endpointsToTry = [
+    '/conversation/1/message',
+    '/cc/1/whatsapp',
     '/whatsapp/1/message',
     '/whatsapp/v1/message',
-    '/whatsapp/message',
+    '/messages',
     '/api/v2/whatsapp/message'
   ];
 
