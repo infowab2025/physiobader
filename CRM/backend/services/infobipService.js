@@ -35,7 +35,7 @@ const createInfobipClient = () => {
   });
 };
 
-const sendWhatsAppMessage = async (to, content) => {
+async function sendWhatsAppMessage(to, content) {
   if (!INFOBIP_API_KEY) {
     throw new Error('Infobip API key not configured');
   }
@@ -46,7 +46,6 @@ const sendWhatsAppMessage = async (to, content) => {
   }
 
   const fromNumber = INFOBIP_WHATSAPP_FROM;
-
   const client = createInfobipClient();
 
   console.log('='.repeat(60));
@@ -59,117 +58,71 @@ const sendWhatsAppMessage = async (to, content) => {
   console.log(content);
   console.log('-'.repeat(60));
 
-  let response;
-  const endpointsToTry = [
+  const endpointsList = [
     '/messages',
-    '/sms/v2/message',
+    '/conversation/1/message',
+    '/cc/1/whatsapp',
     '/whatsapp/1/message',
-    '/conversation/1/message'
+    '/whatsapp/v1/message',
+    '/whatsapp/message',
+    '/api/v2/whatsapp/message'
   ];
-
-  let lastError = null;
 
   const payloadVariants = [
-    {
-      from: fromNumber,
-      to: toNumber,
-      content: {
-        type: 'text',
-        text: content
-      }
-    },
-    {
-      from: fromNumber,
-      to: toNumber,
-      text: content
-    },
-    {
-      channel: 'whatsapp',
-      from: fromNumber,
-      to: toNumber,
-      content: {
-        type: 'text',
-        text: content
-      }
-    },
-    {
-      messages: [{
-        from: fromNumber,
-        to: toNumber,
-        content: {
-          type: 'text',
-          text: content
-        }
-      }]
-    }
+    { messages: [{ from: fromNumber, to: toNumber, content: { type: 'text', text: content } }] },
+    { from: fromNumber, to: toNumber, content: { type: 'text', text: content } },
+    { from: fromNumber, to: toNumber, text: content },
+    { channel: 'whatsapp', from: fromNumber, to: toNumber, content: { type: 'text', text: content } }
   ];
 
-  for (const endpoint of endpointsToTry) {
+  let finalResponse = null;
+  let lastError = null;
+
+  outer: for (const endpoint of endpointsList) {
     console.log(`🌐 Essaye endpoint: ${endpoint}`);
 
-    for (const [index, payload] of payloadVariants.entries()) {
-      console.log(`   📦 Essaye payload variant ${index + 1}:`, JSON.stringify(payload, null, 2).substring(0, 100) + '...');
+    for (let i = 0; i < payloadVariants.length; i++) {
+      const payload = payloadVariants[i];
+      console.log(`   📦 Essaye payload variant ${i + 1}`);
 
       try {
-        response = await client.post(endpoint, payload);
+        const response = await client.post(endpoint, payload);
         console.log('✅ WhatsApp message sent successfully');
         console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || response.data?.MessageId || response.data?.messageId || 'N/A'}`);
         console.log(`   Response:`, JSON.stringify(response.data, null, 2));
         console.log(`   ✅ PAYLOAD QUI MARCHE:`, JSON.stringify(payload, null, 2));
-        break;
+        console.log(`   ✅ ENDPOINT QUI MARCHE: ${endpoint}`);
+        finalResponse = response;
+        break outer;
       } catch (error) {
         lastError = error;
-        console.error(`   ❌ Payload ${index + 1} failed: ${error.message}`);
+        console.error(`   ❌ Payload ${i + 1} failed: ${error.message}`);
         if (error.response) {
           console.error(`      Status: ${error.response.status}`);
           console.error(`      Response:`, JSON.stringify(error.response.data, null, 2));
         }
-        if (error.response?.status === 404) {
-          if (index < payloadVariants.length - 1) continue;
-        } else {
-          throw error;
-        }
+        if (error.response?.status === 404) continue;
+        throw error;
       }
     }
-
-    if (response) break;
-  }
-    };
-
-    try {
-      response = await client.post(endpoint, payload);
-      console.log('✅ WhatsApp message sent successfully');
-      console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || response.data?.messageId || 'N/A'}`);
-      console.log(`   Response:`, JSON.stringify(response.data, null, 2));
-      break;
-    } catch (error) {
-      lastError = error;
-      console.error(`❌ Endpoint ${endpoint} failed: ${error.message}`);
-      if (error.response) {
-        console.error(`   Status: ${error.response.status}`);
-        console.error(`   Response:`, JSON.stringify(error.response.data, null, 2));
-      }
-      if (error.response?.status === 404) continue;
-      throw error;
-    }
-  }
-
-  if (!response) {
-    throw new Error(`Tous les endpoints WhatsApp ont échoué. Dernière erreur: ${lastError?.message}`);
   }
 
   console.log('='.repeat(60));
 
-  const messageId = response.data?.messages?.[0]?.messageId 
-    || response.data?.MessageId 
-    || response.data?.messageId;
+  if (!finalResponse) {
+    throw new Error(`Tous les endpoints WhatsApp ont échoué. Dernière erreur: ${lastError?.message}`);
+  }
+
+  const messageId = finalResponse.data?.messages?.[0]?.messageId
+    || finalResponse.data?.MessageId
+    || finalResponse.data?.messageId;
 
   return {
     success: true,
     messageId: messageId || `infobip_${Date.now()}`,
-    response: response.data
+    response: finalResponse.data
   };
-};
+}
 
 const sendWhatsAppConfirmation = async (appointment) => {
   console.log('='.repeat(60));
