@@ -61,26 +61,79 @@ const sendWhatsAppMessage = async (to, content) => {
 
   let response;
   const endpointsToTry = [
-    '/conversation/1/message',
-    '/cc/1/whatsapp',
-    '/whatsapp/1/message',
-    '/whatsapp/v1/message',
     '/messages',
-    '/api/v2/whatsapp/message'
+    '/sms/v2/message',
+    '/whatsapp/1/message',
+    '/conversation/1/message'
   ];
 
   let lastError = null;
 
-  for (const endpoint of endpointsToTry) {
-    console.log(`🌐 Essaye endpoint: ${endpoint}`);
-
-    const payload = {
+  const payloadVariants = [
+    {
       from: fromNumber,
       to: toNumber,
       content: {
         type: 'text',
         text: content
       }
+    },
+    {
+      from: fromNumber,
+      to: toNumber,
+      text: content
+    },
+    {
+      channel: 'whatsapp',
+      from: fromNumber,
+      to: toNumber,
+      content: {
+        type: 'text',
+        text: content
+      }
+    },
+    {
+      messages: [{
+        from: fromNumber,
+        to: toNumber,
+        content: {
+          type: 'text',
+          text: content
+        }
+      }]
+    }
+  ];
+
+  for (const endpoint of endpointsToTry) {
+    console.log(`🌐 Essaye endpoint: ${endpoint}`);
+
+    for (const [index, payload] of payloadVariants.entries()) {
+      console.log(`   📦 Essaye payload variant ${index + 1}:`, JSON.stringify(payload, null, 2).substring(0, 100) + '...');
+
+      try {
+        response = await client.post(endpoint, payload);
+        console.log('✅ WhatsApp message sent successfully');
+        console.log(`   Message ID: ${response.data?.messages?.[0]?.messageId || response.data?.MessageId || response.data?.messageId || 'N/A'}`);
+        console.log(`   Response:`, JSON.stringify(response.data, null, 2));
+        console.log(`   ✅ PAYLOAD QUI MARCHE:`, JSON.stringify(payload, null, 2));
+        break;
+      } catch (error) {
+        lastError = error;
+        console.error(`   ❌ Payload ${index + 1} failed: ${error.message}`);
+        if (error.response) {
+          console.error(`      Status: ${error.response.status}`);
+          console.error(`      Response:`, JSON.stringify(error.response.data, null, 2));
+        }
+        if (error.response?.status === 404) {
+          if (index < payloadVariants.length - 1) continue;
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    if (response) break;
+  }
     };
 
     try {
