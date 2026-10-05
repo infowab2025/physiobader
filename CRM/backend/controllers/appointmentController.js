@@ -6,7 +6,7 @@ const Room = require('../models/Room');
 const Equipment = require('../models/Equipment');
 const KineUnavailability = require('../models/KineUnavailability');
 
-const { sendWhatsAppConfirmation } = require('../services/infobipService');
+const { sendAppointmentConfirmation, sendAppointmentCancellation } = require('../services/openwaService');
 
 const minutesToMs = (minutes = 0) => Number(minutes) * 60 * 1000;
 
@@ -192,7 +192,7 @@ const createAppointment = async (req, res) => {
     ]);
 
     console.log('🔔 Attempting to send WhatsApp confirmation for appointment:', appointment._id);
-    sendWhatsAppConfirmation(appointment).catch(err => {
+    sendAppointmentConfirmation(appointment).catch(err => {
       console.error('❌ WhatsApp notification failed:', err?.message || err);
     });
 
@@ -308,9 +308,12 @@ const updateAppointment = async (req, res) => {
     ]);
 
     if (updatedAppointment) {
-      console.log('🔔 Attempting to send WhatsApp confirmation for UPDATED appointment:', updatedAppointment._id);
-      sendWhatsAppConfirmation(updatedAppointment).catch(err => {
-        console.error('❌ WhatsApp notification failed on update:', err?.message || err);
+      // A cancelled appointment gets a cancellation notice instead of a confirmation.
+      const isCancelled = updatedAppointment.status === 'cancelled';
+      const sendMessage = isCancelled ? sendAppointmentCancellation : sendAppointmentConfirmation;
+      console.log(`🔔 Attempting to send WhatsApp ${isCancelled ? 'cancellation' : 'confirmation'} for appointment:`, updatedAppointment._id);
+      sendMessage(updatedAppointment).catch(err => {
+        console.error(`❌ WhatsApp notification failed on ${isCancelled ? 'cancellation' : 'update'}:`, err?.message || err);
       });
     } else {
       console.warn('⚠️ Updated appointment not found, skipping WhatsApp notification');
@@ -347,7 +350,24 @@ const deleteAppointment = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    // Populate appointment details for the cancellation notice (never blocks the deletion).
+    try {
+      await appointment.populate([
+        { path: 'patient', select: 'firstName lastName email phone' },
+        { path: 'kine', select: 'firstName lastName specialization' },
+        { path: 'service', select: 'name category price duration' }
+      ]);
+    } catch (populateError) {
+      console.warn('⚠️ Impossible de peupler le rendez-vous supprimé:', populateError.message);
+    }
+
     await Appointment.findByIdAndDelete(req.params.id);
+
+    console.log('🔔 Attempting to send WhatsApp cancellation for DELETED appointment:', appointment._id);
+    sendAppointmentCancellation(appointment).catch(err => {
+      console.error('❌ WhatsApp cancellation notification failed:', err?.message || err);
+    });
+
     res.json({ message: 'Appointment deleted successfully' });
   } catch (error) {
     console.error('Delete appointment error:', error);

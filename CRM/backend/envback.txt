@@ -34,3 +34,19 @@ TWILIO_WHATSAPP_FROM=whatsapp:+15079367037
 # Reminder Scheduler
 REMINDER_WORKER_INTERVAL_MS=60000
 DEFAULT_COUNTRY_CODE=+212
+
+# OpenWA WhatsApp Gateway (backend only - jamais exposé au frontend)
+OPENWA_API_URL=http://154.146.250.249:3300
+OPENWA_SESSION_ID=45b1fdf1-2a29-4a18-939d-653ac154c1ba
+OPENWA_API_KEY=
+# Active / désactive l'envoi automatique des confirmations WhatsApp (true/false)
+WHATSAPP_ENABLED=true
+
+# Rappel WhatsApp automatique avant le rendez-vous (backend only)
+WHATSAPP_REMINDER_ENABLED=true
+# Délai avant le RDV en minutes (180 = 3 heures)
+WHATSAPP_REMINDER_LEAD_MINUTES=180
+# Nouvelle tentative après un échec (ms), défaut 300000 = 5 min
+WHATSAPP_REMINDER_RETRY_DELAY_MS=300000
+# Nombre maximal de tentatives par rappel, défaut 5
+WHATSAPP_REMINDER_MAX_RETRIES=5

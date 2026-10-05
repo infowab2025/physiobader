@@ -31,6 +31,9 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  // "<appointmentId>:<type>" for one-shot WhatsApp messages (confirmation,
+  // reminder, cancellation) — guarded by a unique index below.
+  dedupeKey: String,
   message: {
     type: String,
     required: true
@@ -78,5 +81,17 @@ const notificationSchema = new mongoose.Schema({
 
 notificationSchema.index({ channel: 1, status: 1, scheduledAt: 1 });
 notificationSchema.index({ appointment: 1, createdAt: -1 });
+// Guarantees exactly ONE WhatsApp confirmation / reminder (3h) / cancellation
+// per appointment (duplicate protection at DB level, not only in application code).
+// MongoDB rejects several indexes sharing the same key pattern, so the deduplication
+// is keyed on the dedicated `dedupeKey` field instead of `{ appointment, type }`.
+notificationSchema.index(
+  { dedupeKey: 1 },
+  {
+    unique: true,
+    name: 'whatsapp_dedupe_key',
+    partialFilterExpression: { dedupeKey: { $exists: true } }
+  }
+);
 
 module.exports = mongoose.model('Notification', notificationSchema);
