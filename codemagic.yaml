@@ -1,0 +1,110 @@
+
+workflows:
+  # ==========================================
+  # ANDROID - GENERATION APK RELEASE
+  # ==========================================
+  android-apk:
+    name: PhysioBader - Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+
+    environment:
+      node: 22.23.2
+      android_signing:
+        - kinecare_android
+
+    scripts:
+      - name: Install frontend dependencies
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npm ci
+
+      - name: Build React application
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npm run build
+
+      - name: Synchronize Capacitor Android
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npx cap sync android
+
+      - name: Build signed Android APK
+        script: |
+          cd "$CM_BUILD_DIR/CRM/android"
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+    artifacts:
+      - CRM/android/app/build/outputs/apk/release/*.apk
+
+  # ==========================================
+  # IOS - GENERATION IPA ET TESTFLIGHT
+  # ==========================================
+  ios-testflight:
+    name: PhysioBader - iOS TestFlight
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    integrations:
+      app_store_connect: KineCare_AppStore
+
+    environment:
+      node: 22.23.2
+      xcode: latest
+      cocoapods: default
+
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ma.physiobader.kinecare
+
+      vars:
+        BUNDLE_ID: ma.physiobader.kinecare
+        XCODE_WORKSPACE: CRM/ios/App/App.xcworkspace
+        XCODE_SCHEME: App
+
+    scripts:
+      - name: Install frontend dependencies
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npm ci
+
+      - name: Build React application
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npm run build
+
+      - name: Synchronize Capacitor iOS
+        script: |
+          cd "$CM_BUILD_DIR/CRM"
+          npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        script: |
+          cd "$CM_BUILD_DIR/CRM/ios/App"
+          pod install
+
+      - name: Configure iOS signing
+        script: |
+          xcode-project use-profiles
+
+      - name: Increment iOS build number
+        script: |
+          cd "$CM_BUILD_DIR/CRM/ios/App"
+          agvtool new-version -all "$BUILD_NUMBER"
+
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --workspace "$CM_BUILD_DIR/$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      - CRM/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
