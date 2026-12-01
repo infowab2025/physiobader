@@ -62,6 +62,9 @@ const STATUS_STYLES: Record<NotificationStatus, string> = {
 const TYPE_LABELS: Record<string, string> = {
   confirmation: 'Confirmation',
   reminder: 'Rappel',
+  morning_reminder: 'Rappel 07:00',
+  cancellation: 'Annulation',
+  modification: 'Modification',
   claim: 'Réclamation'
 };
 
@@ -213,6 +216,9 @@ export const WhatsAppNotifications: React.FC = () => {
               <option value="all">Tous les types</option>
               <option value="confirmation">Confirmations</option>
               <option value="reminder">Rappels</option>
+              <option value="morning_reminder">Rappels 07:00</option>
+              <option value="cancellation">Annulations</option>
+              <option value="modification">Modifications</option>
               <option value="claim">Réclamations</option>
             </select>
           </div>

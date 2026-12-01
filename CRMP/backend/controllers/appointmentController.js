@@ -8,10 +8,18 @@ const KineUnavailability = require('../models/KineUnavailability');
 const Notification = require('../models/Notification');
 const {
   queueConfirmationNotification,
+  queueCancellationNotification,
+  queueModificationNotification,
   ensureReminderNotification,
+  ensureMorningReminderNotification,
   refreshAppointmentSummary,
   getNotificationSummaryForAppointments
 } = require('../services/outboundNotificationService');
+
+// Un changement de date / d'heure justifie un message immédiat au patient.
+const hasScheduleChange = (previous, next) =>
+  new Date(previous.date).getTime() !== new Date(next.date).getTime() ||
+  previous.time !== next.time;
 
 const minutesToMs = (minutes = 0) => Number(minutes) * 60 * 1000;
 
@@ -203,9 +211,16 @@ const createAppointment = async (req, res) => {
       { path: 'equipment', select: 'name status' }
     ]);
 
-    await queueConfirmationNotification(appointment);
-    await ensureReminderNotification(appointment);
-    const summary = await refreshAppointmentSummary(appointment._id);
+    // Notifications WhatsApp : ne jamais bloquer la création du rendez-vous.
+    try {
+      await queueConfirmationNotification(appointment);
+      await ensureReminderNotification(appointment);
+      await ensureMorningReminderNotification(appointment);
+    } catch (notificationError) {
+      console.error('❌ WhatsApp notification error (appointment kept):', notificationError?.message || notificationError);
+    }
+
+    const summary = await refreshAppointmentSummary(appointment._id).catch(() => ({}));
 
     const appointmentData = appointment.toObject({ virtuals: true });
     appointmentData.notificationSummary = summary;
@@ -323,8 +338,27 @@ const updateAppointment = async (req, res) => {
 
     let appointmentData = null;
     if (updatedAppointment) {
-      await ensureReminderNotification(updatedAppointment);
-      const summary = await refreshAppointmentSummary(updatedAppointment._id);
+      const wasCancelled = appointment.status === 'cancelled';
+      const isCancelled = updatedAppointment.status === 'cancelled';
+
+      try {
+        // Rappels reprogrammés (créneau déplacé) ou annulés (rendez-vous annulé).
+        await ensureReminderNotification(updatedAppointment);
+        await ensureMorningReminderNotification(updatedAppointment);
+
+        // Annulation du rendez-vous : message WhatsApp immédiat au patient.
+        // Déclenché uniquement lors d'une transition vers "cancelled" (une fois par annulation).
+        if (isCancelled && !wasCancelled) {
+          await queueCancellationNotification(updatedAppointment);
+        } else if (hasScheduleChange(appointment, updatedAppointment) && updatedAppointment.status === 'scheduled') {
+          // Créneau déplacé : message immédiat avec la nouvelle date / heure.
+          // Une seule notification par modification enregistrée.
+          await queueModificationNotification(updatedAppointment);
+        }
+      } catch (notificationError) {
+        console.error('❌ WhatsApp notification error (appointment kept):', notificationError?.message || notificationError);
+      }
+      const summary = await refreshAppointmentSummary(updatedAppointment._id).catch(() => ({}));
       appointmentData = updatedAppointment.toObject({ virtuals: true });
       appointmentData.notificationSummary = summary;
     }
@@ -360,7 +394,30 @@ const deleteAppointment = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    // Informations nécessaires au message d'annulation (jamais bloquant).
+    try {
+      await appointment.populate([
+        { path: 'patient', select: 'firstName lastName email phone' },
+        { path: 'kine', select: 'firstName lastName specialization' },
+        { path: 'service', select: 'name category price duration' }
+      ]);
+    } catch (populateError) {
+      console.warn('⚠️ Impossible de peupler le rendez-vous supprimé:', populateError.message);
+    }
+
+    // Un rendez-vous déjà annulé (ou terminé) n'a pas besoin d'un second message.
+    const shouldNotifyCancellation = appointment.status === 'scheduled';
+
     await Appointment.findByIdAndDelete(req.params.id);
+
+    // Message d'annulation envoyé en arrière-plan : il ne doit jamais
+    // bloquer ni faire échouer la suppression du rendez-vous.
+    if (shouldNotifyCancellation) {
+      queueCancellationNotification(appointment).catch((notificationError) => {
+        console.error('❌ WhatsApp cancellation notification failed (appointment deleted):', notificationError?.message || notificationError);
+      });
+    }
+
     res.json({ message: 'Appointment deleted successfully' });
   } catch (error) {
     console.error('Delete appointment error:', error);
@@ -429,7 +486,8 @@ const sendAppointmentNotification = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    await queueConfirmationNotification(appointment);
+    // Renvoi manuel explicite : `force` contourne l'anti-doublon de confirmation.
+    await queueConfirmationNotification(appointment, { force: true });
     const [summary, latestNotification] = await Promise.all([
       refreshAppointmentSummary(appointment._id),
       Notification.findOne({

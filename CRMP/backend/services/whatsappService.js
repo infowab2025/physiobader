@@ -1,10 +1,16 @@
 const twilio = require('twilio');
 const { normalizePhoneNumber } = require('../utils/phone');
+const openwaService = require('./openwaService');
 
 let cachedClient = null;
 let credentialsVerified = false;
 
 const REQUIRED_ENV_VARS = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_FROM'];
+
+// OpenWA est prioritaire dès qu'il est configuré, sinon on garde Twilio.
+const getActiveProvider = () => (openwaService.isConfigured() ? 'openwa' : 'twilio');
+
+const isWhatsAppEnabled = () => openwaService.isWhatsAppEnabled();
 
 const getTwilioClient = () => {
   if (cachedClient) {
@@ -24,6 +30,10 @@ const getTwilioClient = () => {
 const verifyTwilioCredentials = async () => {
   if (credentialsVerified) {
     return true;
+  }
+
+  if (getActiveProvider() !== 'twilio') {
+    return false;
   }
 
   const client = getTwilioClient();
@@ -82,31 +92,118 @@ const formatDateTimeForMessage = (appointment) => {
   };
 };
 
+const personName = (person, fallback) => {
+  const name = `${person?.firstName || ''} ${person?.lastName || ''}`.trim();
+  return name || fallback;
+};
+
+// Types de notifications WhatsApp liées à un rendez-vous.
+const REMINDER_NOTIFICATION_TYPE = 'reminder';
+const MORNING_REMINDER_NOTIFICATION_TYPE = 'morning_reminder';
+
 const buildMessageBody = (appointment, type = 'confirmation') => {
-  const patientName = `${appointment?.patient?.firstName || ''} ${appointment?.patient?.lastName || ''}`.trim() || 'patient';
+  const patientName = personName(appointment?.patient, 'patient');
+  const kineName = personName(appointment?.kine, 'votre kinésithérapeute');
   const serviceName = appointment?.service?.name || 'votre séance';
   const { date, time } = formatDateTimeForMessage(appointment);
 
-  if (type === 'reminder') {
+  if (type === REMINDER_NOTIFICATION_TYPE) {
     return [
-      `Rappel : votre rendez-vous pour ${serviceName} commence à ${time || 'l\'heure prévue'}.`,
-      date ? `Date : ${date}.` : null,
-      'À tout de suite !'
-    ].filter(Boolean).join(' ');
+      `Bonjour ${patientName},`,
+      '',
+      'Rappel : votre rendez-vous au cabinet PhysioBader Kiné approche.',
+      '',
+      date ? `Date : ${date}` : null,
+      time ? `Heure : ${time}` : null,
+      `Kinésithérapeute : ${kineName}`,
+      `Service : ${serviceName}`,
+      '',
+      'Merci de votre présence ponctuelle.',
+      'Cabinet PhysioBader Kiné - KinéCare'
+    ].filter((line) => line !== null && line !== undefined).join('\n');
+  }
+
+  // Rappel du matin : envoyé à 07:00 le jour même du rendez-vous.
+  if (type === MORNING_REMINDER_NOTIFICATION_TYPE) {
+    return [
+      `Bonjour ${patientName},`,
+      '',
+      'Rappel du jour : votre rendez-vous au cabinet PhysioBader Kiné est aujourd\'hui.',
+      '',
+      date ? `Date : ${date}` : null,
+      time ? `Heure : ${time}` : null,
+      `Kinésithérapeute : ${kineName}`,
+      `Service : ${serviceName}`,
+      '',
+      'Merci de votre présence ponctuelle.',
+      'Cabinet PhysioBader Kiné - KinéCare'
+    ].filter((line) => line !== null && line !== undefined).join('\n');
   }
 
   if (type === 'claim') {
     return 'Nous avons constaté que votre notification WhatsApp n’a pas été livrée. Merci de vérifier votre numéro ou de contacter l’accueil.';
   }
 
+  if (type === 'modification') {
+    return [
+      `Bonjour ${patientName},`,
+      '',
+      'Votre rendez-vous au cabinet PhysioBader Kiné a été modifié.',
+      '',
+      date ? `Nouvelle date : ${date}` : null,
+      time ? `Nouvelle heure : ${time}` : null,
+      `Kinésithérapeute : ${kineName}`,
+      `Service : ${serviceName}`,
+      '',
+      'Merci de prendre connaissance de ces nouvelles informations.',
+      '',
+      'Cabinet PhysioBader Kiné - KinéCare'
+    ].filter((line) => line !== null && line !== undefined).join('\n');
+  }
+
+  if (type === 'cancellation') {
+    return [
+      `Bonjour ${patientName},`,
+      '',
+      'Votre rendez-vous au cabinet PhysioBader Kiné a été annulé.',
+      '',
+      date ? `Date : ${date}` : null,
+      time ? `Heure : ${time}` : null,
+      `Kinésithérapeute : ${kineName}`,
+      `Service : ${serviceName}`,
+      '',
+      'Pour prendre un nouveau rendez-vous, contactez le cabinet.',
+      '',
+      'Cabinet PhysioBader Kiné - KinéCare'
+    ].filter((line) => line !== null && line !== undefined).join('\n');
+  }
+
   return [
     `Bonjour ${patientName},`,
-    `Votre rendez-vous pour ${serviceName} est confirmé le ${date || 'date à préciser'} à ${time || 'heure à préciser'}.`,
-    'Merci de votre confiance.'
-    ].filter(Boolean).join(' ');
+    '',
+    'Votre rendez-vous au cabinet PhysioBader Kiné est confirmé.',
+    '',
+    date ? `Date : ${date}` : null,
+    time ? `Heure : ${time}` : null,
+    `Kinésithérapeute : ${kineName}`,
+    `Service : ${serviceName}`,
+    '',
+    'Merci de votre confiance.',
+    'Cabinet PhysioBader Kiné - KinéCare'
+  ].filter((line) => line !== null && line !== undefined).join('\n');
 };
 
+// Transport : OpenWA dès qu'il est configuré, sinon Twilio (comportement historique).
 const sendWhatsAppMessage = async ({ to, body }) => {
+  if (getActiveProvider() === 'openwa') {
+    const recipient = normalizePhoneNumber(to);
+    if (!recipient) {
+      console.warn('[OpenWA] Numéro de patient invalide; notification WhatsApp ignorée');
+      return null;
+    }
+    return openwaService.sendWhatsAppMessage(recipient, body);
+  }
+
   const client = getTwilioClient();
   if (!client) {
     return null;
@@ -146,13 +243,76 @@ const sendWhatsAppMessage = async ({ to, body }) => {
   }
 };
 
+// Délai avant le rendez-vous pour le rappel WhatsApp (180 = 3 heures).
+const DEFAULT_REMINDER_LEAD_MINUTES = 180;
+
+const getReminderLeadMinutes = () => {
+  const raw = Number.parseInt(process.env.WHATSAPP_REMINDER_LEAD_MINUTES || '', 10);
+  if (Number.isNaN(raw) || raw < 0) {
+    return DEFAULT_REMINDER_LEAD_MINUTES;
+  }
+  return raw;
+};
+
 const computeReminderSchedule = (appointment) => {
   const appointmentDateTime = getAppointmentDateTime(appointment);
   if (!appointmentDateTime) {
     return null;
   }
 
-  const reminderDate = new Date(appointmentDateTime.getTime() - 60 * 60 * 1000);
+  const reminderDate = new Date(appointmentDateTime.getTime() - getReminderLeadMinutes() * 60 * 1000);
+  if (Number.isNaN(reminderDate.getTime())) {
+    return null;
+  }
+
+  return reminderDate;
+};
+
+// ---------------------------------------------------------------------------
+// Rappel du matin : envoyé à 07:00 (heure locale) le jour même du rendez-vous.
+// ---------------------------------------------------------------------------
+
+const DEFAULT_MORNING_REMINDER_HOUR = 7;
+
+const TRUTHY = ['true', '1', 'yes', 'y', 'on'];
+const FALSY = ['false', '0', 'no', 'n', 'off'];
+
+const getMorningReminderHour = () => {
+  const raw = Number.parseInt(process.env.WHATSAPP_MORNING_REMINDER_HOUR || '', 10);
+  if (Number.isNaN(raw) || raw < 0 || raw > 23) {
+    return DEFAULT_MORNING_REMINDER_HOUR;
+  }
+  return raw;
+};
+
+// Interrupteur dédié au rappel du matin (toujours subordonné à WHATSAPP_ENABLED).
+const isMorningReminderEnabled = () => {
+  if (!isWhatsAppEnabled()) {
+    return false;
+  }
+
+  const raw = String(process.env.WHATSAPP_MORNING_REMINDER_ENABLED ?? '').trim().toLowerCase();
+  if (!raw) {
+    return true;
+  }
+  if (FALSY.includes(raw)) {
+    return false;
+  }
+  if (TRUTHY.includes(raw)) {
+    return true;
+  }
+  return true;
+};
+
+// Moment exact du rappel du matin : jour du rendez-vous à HOUR:00 (heure locale).
+const computeMorningReminderSchedule = (appointment) => {
+  const appointmentDateTime = getAppointmentDateTime(appointment);
+  if (!appointmentDateTime) {
+    return null;
+  }
+
+  const reminderDate = new Date(appointmentDateTime);
+  reminderDate.setHours(getMorningReminderHour(), 0, 0, 0);
   if (Number.isNaN(reminderDate.getTime())) {
     return null;
   }
@@ -164,6 +324,14 @@ module.exports = {
   buildMessageBody,
   sendWhatsAppMessage,
   computeReminderSchedule,
+  computeMorningReminderSchedule,
+  getReminderLeadMinutes,
+  getMorningReminderHour,
+  isMorningReminderEnabled,
   getAppointmentDateTime,
-  verifyTwilioCredentials
+  getActiveProvider,
+  isWhatsAppEnabled,
+  verifyTwilioCredentials,
+  REMINDER_NOTIFICATION_TYPE,
+  MORNING_REMINDER_NOTIFICATION_TYPE
 };

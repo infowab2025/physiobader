@@ -31,6 +31,9 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  // "<appointmentId>:<type>" — garantit au niveau base qu'un rendez-vous
+  // n'envoie jamais deux fois le même message de confirmation.
+  dedupeKey: String,
   message: {
     type: String,
     required: true
@@ -78,5 +81,15 @@ const notificationSchema = new mongoose.Schema({
 
 notificationSchema.index({ channel: 1, status: 1, scheduledAt: 1 });
 notificationSchema.index({ appointment: 1, createdAt: -1 });
+// Index unique : une seule confirmation WhatsApp par rendez-vous (doublons
+// bloqués par MongoDB, pas seulement par le code applicatif).
+notificationSchema.index(
+  { dedupeKey: 1 },
+  {
+    unique: true,
+    name: 'whatsapp_dedupe_key',
+    partialFilterExpression: { dedupeKey: { $exists: true } }
+  }
+);
 
 module.exports = mongoose.model('Notification', notificationSchema);

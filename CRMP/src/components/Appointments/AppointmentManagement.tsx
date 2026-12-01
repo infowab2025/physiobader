@@ -335,6 +335,9 @@ export const AppointmentManagement: React.FC = () => {
   const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
     confirmation: 'Confirmation',
     reminder: 'Rappel',
+    morning_reminder: 'Rappel 07:00',
+    cancellation: 'Annulation',
+    modification: 'Modification',
     claim: 'Réclamation'
   };
 
