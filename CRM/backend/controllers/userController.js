@@ -4,12 +4,14 @@ const User = require('../models/User');
 const TemporaryAssignment = require('../models/TemporaryAssignment');
 const { normalizePhoneNumber } = require('../utils/phone');
 
+const USER_SORTABLE_FIELDS = ['firstName', 'lastName', 'email', 'role', 'isActive', 'createdAt', 'updatedAt', 'patientNumber'];
+
 // @desc    Get all users
 // @route   GET /api/users
 // @access  Private (Admin only)
 const getUsers = async (req, res) => {
   try {
-    const { role, search, page = 1, limit = 10 } = req.query;
+    const { role, search, page = 1, limit = 10, sort = 'createdAt', order = 'desc' } = req.query;
     const filter = {};
     
     if (role) filter.role = role;
@@ -21,11 +23,14 @@ const getUsers = async (req, res) => {
       ];
     }
 
+    const sortField = USER_SORTABLE_FIELDS.includes(sort) ? sort : 'createdAt';
+    const sortDirection = String(order).toLowerCase() === 'asc' ? 1 : -1;
+
     const users = await User.find(filter)
       .select('-password')
       .populate('assignedKine', 'firstName lastName')
       .populate('preferredServices', 'name category')
-      .sort({ createdAt: -1 })
+      .sort({ [sortField]: sortDirection })
       .limit(limit * 1)
       .skip((page - 1) * limit);
 

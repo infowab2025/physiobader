@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   FileText,
   CalendarPlus,
   DollarSign,
-  Search,
   UserCheck,
   Mail,
   Phone,
@@ -16,6 +15,8 @@ import { PatientPayments } from './PatientPayments';
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 type TemporaryAssignmentInfo = {
   _id: string;
@@ -192,11 +193,33 @@ export const KinePatientList: React.FC = () => {
     }
   };
 
-  const filteredPatients = patients.filter(patient =>
-    patient.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredPatients = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return patients;
+    return patients.filter(patient =>
+      patient.firstName.toLowerCase().includes(term) ||
+      patient.lastName.toLowerCase().includes(term) ||
+      patient.email.toLowerCase().includes(term) ||
+      `${patient.firstName} ${patient.lastName}`.toLowerCase().includes(term)
+    );
+  }, [patients, searchTerm]);
+
+  const patientSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredPatients.slice(0, 8).map(patient => ({
+      id: patient._id,
+      label: `${patient.firstName} ${patient.lastName}`,
+      description: patient.email,
+      meta: patient.temporaryAssignment
+        ? assignmentStatusLabels[patient.temporaryAssignment.status]
+        : undefined
+    }));
+  }, [filteredPatients, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
 
   return (
     <div className="space-y-6">
@@ -206,13 +229,13 @@ export const KinePatientList: React.FC = () => {
 
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            placeholder="Rechercher un patient..."
+          <SearchInput
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            onChange={setSearchTerm}
+            suggestions={patientSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher un patient..."
+            ariaLabel="Rechercher un patient"
           />
         </div>
       </div>
@@ -233,6 +256,7 @@ export const KinePatientList: React.FC = () => {
             return (
             <div
               key={patient._id}
+              data-search-id={patient._id}
               className={`bg-white rounded-lg p-6 shadow-sm transition-shadow ${
                 isTemporary
                   ? 'border-primary-200 ring-1 ring-primary-100 hover:shadow-primary-100'

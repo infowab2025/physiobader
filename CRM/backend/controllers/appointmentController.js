@@ -6,7 +6,7 @@ const Room = require('../models/Room');
 const Equipment = require('../models/Equipment');
 const KineUnavailability = require('../models/KineUnavailability');
 
-const { sendAppointmentConfirmation, sendAppointmentCancellation } = require('../services/openwaService');
+const { sendAppointmentConfirmation, sendAppointmentCancellation, sendAppointmentModification } = require('../services/openwaService');
 
 const minutesToMs = (minutes = 0) => Number(minutes) * 60 * 1000;
 
@@ -29,6 +29,27 @@ const ensureKineAvailability = async ({ kineId, startDate, endDate }) => {
     end: { $gt: startDate }
   });
 };
+
+const hasValueChanged = (current, incoming) => {
+  if (incoming === undefined) return false;
+  if (current instanceof Date || incoming instanceof Date) {
+    const currentMs = current ? new Date(current).getTime() : null;
+    const incomingMs = new Date(incoming).getTime();
+    if (Number.isNaN(incomingMs)) return String(current ?? '') !== String(incoming ?? '');
+    return currentMs !== incomingMs;
+  }
+  if (Array.isArray(current) || Array.isArray(incoming)) {
+    const toSortedStrings = (value) => (Array.isArray(value) ? value : value ? [value] : [])
+      .map(String)
+      .sort();
+    return JSON.stringify(toSortedStrings(current)) !== JSON.stringify(toSortedStrings(incoming));
+  }
+  return String(current ?? '') !== String(incoming ?? '');
+};
+
+// Detects whether this update actually changes the stored appointment.
+const hasAppointmentChanged = (appointment, payload) =>
+  Object.entries(payload || {}).some(([field, value]) => hasValueChanged(appointment[field], value));
 
 // @desc    Get appointments
 // @route   GET /api/appointments
@@ -308,13 +329,30 @@ const updateAppointment = async (req, res) => {
     ]);
 
     if (updatedAppointment) {
-      // A cancelled appointment gets a cancellation notice instead of a confirmation.
       const isCancelled = updatedAppointment.status === 'cancelled';
-      const sendMessage = isCancelled ? sendAppointmentCancellation : sendAppointmentConfirmation;
-      console.log(`🔔 Attempting to send WhatsApp ${isCancelled ? 'cancellation' : 'confirmation'} for appointment:`, updatedAppointment._id);
-      sendMessage(updatedAppointment).catch(err => {
-        console.error(`❌ WhatsApp notification failed on ${isCancelled ? 'cancellation' : 'update'}:`, err?.message || err);
-      });
+      const isModified = hasAppointmentChanged(appointment, req.body);
+
+      // A cancelled appointment gets a cancellation notice instead of a confirmation.
+      if (isCancelled) {
+        console.log('🔔 Attempting to send WhatsApp cancellation for appointment:', updatedAppointment._id);
+        sendAppointmentCancellation(updatedAppointment).catch(err => {
+          console.error('❌ WhatsApp notification failed on cancellation:', err?.message || err);
+        });
+      } else if (isModified) {
+        // One modification notice per recorded modification (new date / new time).
+        console.log('🔔 Attempting to send WhatsApp modification for appointment:', updatedAppointment._id);
+        sendAppointmentModification(updatedAppointment, {
+          previousDate: appointment.date,
+          previousTime: appointment.time
+        }).catch(err => {
+          console.error('❌ WhatsApp notification failed on update:', err?.message || err);
+        });
+      } else {
+        console.log('🔔 Attempting to send WhatsApp confirmation for appointment:', updatedAppointment._id);
+        sendAppointmentConfirmation(updatedAppointment).catch(err => {
+          console.error('❌ WhatsApp notification failed on update:', err?.message || err);
+        });
+      }
     } else {
       console.warn('⚠️ Updated appointment not found, skipping WhatsApp notification');
     }

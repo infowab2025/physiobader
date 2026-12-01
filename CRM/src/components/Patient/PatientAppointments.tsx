@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface AppointmentService {
   name: string;
@@ -119,14 +121,35 @@ export const PatientAppointments: React.FC = () => {
   }, [apiClient, user?._id, filters.status, filters.date]);
 
   const searchSuggestions = useMemo(() => {
-    const suggestions = appointments.flatMap((appointment) => [
-      `${appointment.kine?.firstName || ''} ${appointment.kine?.lastName || ''}`.trim(),
-      appointment.service?.name || '',
-      appointment.service?.category || ''
-    ]);
+    const term = filters.search.trim().toLowerCase();
+    const matching = appointments.filter((appointment) => {
+      if (!term) return true;
+      const haystack = [
+        appointment.service?.name,
+        appointment.service?.category,
+        appointment.kine ? `${appointment.kine.firstName} ${appointment.kine.lastName}` : '',
+        appointment.room?.name
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
+    });
 
-    return Array.from(new Set(suggestions.filter(Boolean))).slice(0, 10);
-  }, [appointments]);
+    return matching.slice(0, 8).map((appointment) => ({
+      id: appointment._id,
+      label: appointment.service?.name || 'Séance de kinésithérapie',
+      description: appointment.kine
+        ? `${appointment.kine.firstName} ${appointment.kine.lastName}`
+        : appointment.service?.category || undefined,
+      meta: new Date(`${appointment.date}T${appointment.time}`).toLocaleDateString('fr-FR')
+    }));
+  }, [appointments, filters.search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setFilters((prev) => ({ ...prev, search: suggestion.label }));
+    focusSearchTarget(suggestion.id);
+  };
 
   const filteredAppointments = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
@@ -235,19 +258,16 @@ export const PatientAppointments: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-secondary-500">Recherche</label>
-            <input
-              type="text"
-              value={filters.search}
-              onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
-              placeholder="Service, kiné..."
-              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-              list="patient-appointment-search"
-            />
-            <datalist id="patient-appointment-search">
-              {searchSuggestions.map((suggestion) => (
-                <option key={suggestion} value={suggestion} />
-              ))}
-            </datalist>
+            <div className="mt-1">
+              <SearchInput
+                value={filters.search}
+                onChange={(value) => setFilters((prev) => ({ ...prev, search: value }))}
+                suggestions={searchSuggestions}
+                onSelect={handleSelectSuggestion}
+                placeholder="Service, kiné..."
+                ariaLabel="Rechercher un rendez-vous"
+              />
+            </div>
           </div>
 
           <div>
@@ -285,13 +305,15 @@ export const PatientAppointments: React.FC = () => {
       ) : filteredAppointments.length === 0 ? (
         <div className="bg-white rounded-lg border border-dashed border-gray-300 p-10 text-center">
           <CalendarDays className="w-10 h-10 mx-auto text-secondary-400 mb-3" />
-          <p className="text-secondary-700 font-medium">Aucun rendez-vous trouvé</p>
+          <p className="text-secondary-700 font-medium">
+            {appointments.length === 0 ? 'Aucun rendez-vous trouvé' : 'Aucun rendez-vous ne correspond à votre recherche'}
+          </p>
           <p className="text-sm text-secondary-500">Ajustez vos filtres ou planifiez une nouvelle séance.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {filteredAppointments.map((appointment) => (
-            <div key={appointment._id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+            <div key={appointment._id} data-search-id={appointment._id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm text-secondary-500">{formatDateLabel(appointment.date)}</p>

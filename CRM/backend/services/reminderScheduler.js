@@ -1,5 +1,5 @@
 const { sendDailyPushReminders } = require('./dailyReminderService');
-const { sendDueWhatsAppReminders } = require('./whatsappReminderService');
+const { sendDueWhatsAppReminders, sendDueMorningReminders } = require('./whatsappReminderService');
 
 const DEFAULT_INTERVAL_MS = Number(process.env.REMINDER_WORKER_INTERVAL_MS || 60_000);
 
@@ -22,6 +22,12 @@ const runWorkerCycle = async () => {
     await sendDueWhatsAppReminders();
   } catch (error) {
     console.error('WhatsApp reminder cycle error:', error?.message || error);
+  }
+
+  try {
+    await sendDueMorningReminders();
+  } catch (error) {
+    console.error('WhatsApp morning reminder cycle error:', error?.message || error);
   } finally {
     isProcessing = false;
   }

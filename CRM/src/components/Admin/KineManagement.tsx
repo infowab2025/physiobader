@@ -1,21 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Plus,
   Edit,
   Trash2,
-  Search,
+  Download,
   UserCheck,
   Phone,
   Mail,
-  Briefcase,
   Percent,
-  ToggleRight,
   X
 } from 'lucide-react';
 import { ApiResponse, useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../../utils/phone';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 interface Kine {
   _id: string;
@@ -45,11 +46,7 @@ export const KineManagement: React.FC = () => {
   const fetchKines = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get<ApiResponse<Kine[]>>('kines', {
-        params: {
-          name: searchTerm || undefined,
-        }
-      });
+      const response = await apiClient.get<ApiResponse<Kine[]>>('kines');
       if (response.data.success) {
         setKines(response.data.data);
       } else {
@@ -60,6 +57,53 @@ export const KineManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const filteredKines = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return kines;
+    return kines.filter((kine) =>
+      `${kine.firstName} ${kine.lastName} ${kine.email} ${kine.specialization || ''}`
+        .toLowerCase()
+        .includes(term)
+    );
+  }, [kines, searchTerm]);
+
+  const kineSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredKines.slice(0, 8).map((kine) => ({
+      id: kine._id,
+      label: `${kine.firstName} ${kine.lastName}`,
+      description: kine.email,
+      meta: kine.specialization || undefined
+    }));
+  }, [filteredKines, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const kine = kines.find((item) => item._id === suggestion.id);
+    if (kine) {
+      setEditingKine(kine);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportKinesCsv = () => {
+    downloadCsv<Kine>(csvFilename('kines'), [
+      { header: 'Nom complet', accessor: (kine) => `${kine.firstName} ${kine.lastName}` },
+      { header: 'Email', accessor: (kine) => kine.email },
+      { header: 'Téléphone', accessor: (kine) => kine.phone || '' },
+      { header: 'Spécialisation', accessor: (kine) => kine.specialization || '' },
+      { header: 'Commission (%)', accessor: (kine) => kine.commissionRate ?? '' },
+      { header: 'Disponible', accessor: (kine) => (kine.isAvailable ? 'Oui' : 'Non') },
+      {
+        header: 'Créé le',
+        accessor: (kine) =>
+          kine.createdAt ? new Date(kine.createdAt).toLocaleDateString('fr-FR') : ''
+      }
+    ], filteredKines);
+
+    toast.success(`${filteredKines.length} kiné(s) exporté(s)`);
   };
 
   const handleCreateKine = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -163,25 +207,34 @@ export const KineManagement: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">Gestion des Kinésithérapeutes</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouveau Kiné</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportKinesCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouveau Kiné</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            placeholder="Rechercher un kiné..."
+          <SearchInput
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            onChange={setSearchTerm}
+            suggestions={kineSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher un kiné..."
+            ariaLabel="Rechercher un kinésithérapeute"
           />
         </div>
       </div>
@@ -190,11 +243,11 @@ export const KineManagement: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading ? (
           <div className="col-span-full text-center py-8 text-gray-500">Chargement...</div>
-        ) : kines.length === 0 ? (
+        ) : filteredKines.length === 0 ? (
           <div className="col-span-full text-center py-8 text-gray-500">Aucun kinésithérapeute trouvé</div>
         ) : (
-          kines.map((kine) => (
-            <div key={kine._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow flex flex-col">
+          filteredKines.map((kine) => (
+            <div key={kine._id} data-search-id={kine._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow flex flex-col">
               <div className="flex-grow">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center space-x-3">

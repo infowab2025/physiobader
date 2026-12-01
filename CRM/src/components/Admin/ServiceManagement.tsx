@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Package, 
   Plus, 
   Edit, 
   Trash2, 
-  Search,
+  Download,
   Euro,
   Clock,
   Tag,
@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 interface Service {
   _id: string;
@@ -66,10 +69,6 @@ export const ServiceManagement: React.FC = () => {
     isActive: true
   });
 
-  useEffect(() => {
-    fetchServices();
-  }, []);
-
   const fetchServices = async () => {
     try {
       setLoading(true);
@@ -77,16 +76,8 @@ export const ServiceManagement: React.FC = () => {
       if (categoryFilter) params.append('category', categoryFilter);
       
       const response = await apiClient.get(`services?${params}`);
-      let filteredServices = Array.isArray(response.data) ? response.data : [];
-      
-      if (searchTerm) {
-        filteredServices = filteredServices.filter((service: Service) =>
-          service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          service.description.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-      }
-      
-      setServices(filteredServices);
+      const payload = Array.isArray(response.data) ? response.data : [];
+      setServices(payload);
     } catch (error) {
       toast.error('Erreur lors du chargement des services');
     } finally {
@@ -96,7 +87,7 @@ export const ServiceManagement: React.FC = () => {
 
   useEffect(() => {
     fetchServices();
-  }, [searchTerm, categoryFilter]);
+  }, [categoryFilter]);
 
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,30 +137,93 @@ export const ServiceManagement: React.FC = () => {
     await handleUpdateService(service._id, { isActive: !service.isActive });
   };
 
+  const filteredServices = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return services;
+    return services.filter(
+      (service) =>
+        service.name.toLowerCase().includes(term) ||
+        (service.description || '').toLowerCase().includes(term) ||
+        (categoryLabels[service.category as keyof typeof categoryLabels] || '')
+          .toLowerCase()
+          .includes(term)
+    );
+  }, [services, searchTerm]);
+
+  const serviceSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredServices.slice(0, 8).map((service) => ({
+      id: service._id,
+      label: service.name,
+      description: (service.description || '').slice(0, 60) || undefined,
+      meta: categoryLabels[service.category as keyof typeof categoryLabels]
+    }));
+  }, [filteredServices, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const service = services.find((entry) => entry._id === suggestion.id);
+    if (service) {
+      setEditingService(service);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportServicesCsv = () => {
+    downloadCsv<Service>(csvFilename('services'), [
+      { header: 'Nom', accessor: (service) => service.name },
+      {
+        header: 'Catégorie',
+        accessor: (service) =>
+          categoryLabels[service.category as keyof typeof categoryLabels] || service.category
+      },
+      { header: 'Description', accessor: (service) => service.description || '' },
+      { header: 'Prix (€)', accessor: (service) => service.price },
+      { header: 'Durée (min)', accessor: (service) => service.duration },
+      { header: 'Commission (%)', accessor: (service) => service.commissionRate },
+      { header: 'Statut', accessor: (service) => (service.isActive ? 'Actif' : 'Inactif') },
+      {
+        header: 'Créé le',
+        accessor: (service) => new Date(service.createdAt).toLocaleDateString('fr-FR')
+      }
+    ], filteredServices);
+
+    toast.success(`${filteredServices.length} service(s) exporté(s)`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">Gestion des Services</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouveau service</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportServicesCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouveau service</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Rechercher un service..."
+            <SearchInput
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onChange={setSearchTerm}
+              suggestions={serviceSuggestions}
+              onSelect={handleSelectSuggestion}
+              placeholder="Rechercher un service..."
+              ariaLabel="Rechercher un service"
             />
           </div>
           
@@ -199,13 +253,13 @@ export const ServiceManagement: React.FC = () => {
           <div className="col-span-full text-center py-8 text-gray-500">
             Chargement...
           </div>
-        ) : services.length === 0 ? (
+        ) : filteredServices.length === 0 ? (
           <div className="col-span-full text-center py-8 text-gray-500">
             Aucun service trouvé
           </div>
         ) : (
-          services.map((service) => (
-            <div key={service._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+          filteredServices.map((service) => (
+            <div key={service._id} data-search-id={service._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold text-secondary-900 mb-2">

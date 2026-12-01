@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CreditCard, Download, Receipt, RefreshCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../../components/Common/SearchInput';
+import { SortableTh } from '../../components/Common/TableControls';
+import { csvFilename, downloadCsv } from '../../utils/csv';
+import { SortState, sortRows, toggleSort } from '../../utils/table';
 
 interface InvoiceItem {
   description: string;
@@ -66,6 +71,8 @@ export const PatientBillingPage: React.FC = () => {
   const [invoices, setInvoices] = useState<PatientInvoice[]>([]);
   const [payments, setPayments] = useState<PatientPayment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceSort, setInvoiceSort] = useState<SortState>({ key: 'date', direction: 'desc' });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -115,6 +122,66 @@ export const PatientBillingPage: React.FC = () => {
     link.download = `${invoice.invoiceNumber}.txt`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const filteredInvoices = useMemo(() => {
+    const term = invoiceSearch.trim().toLowerCase();
+    if (!term) return invoices;
+    return invoices.filter((invoice) =>
+      `${invoice.invoiceNumber} ${invoice.appointment?.service || ''} ${
+        STATUS_LABELS[invoice.status] || ''
+      } ${methodLabel(invoice.paymentMethod)} ${invoice.notes || ''}`.toLowerCase().includes(term)
+    );
+  }, [invoices, invoiceSearch]);
+
+  const invoiceSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!invoiceSearch.trim()) return [];
+    return filteredInvoices.slice(0, 8).map((invoice) => ({
+      id: invoice._id,
+      label: invoice.invoiceNumber,
+      description: invoice.appointment?.service || undefined,
+      meta: STATUS_LABELS[invoice.status] || invoice.status
+    }));
+  }, [filteredInvoices, invoiceSearch]);
+
+  const handleInvoiceSort = (key: string) => {
+    setInvoiceSort((current) => toggleSort(current, key));
+  };
+
+  const sortedInvoices = useMemo(
+    () =>
+      sortRows(filteredInvoices, invoiceSort, {
+        date: (invoice: PatientInvoice) => invoice.createdAt,
+        number: (invoice: PatientInvoice) => invoice.invoiceNumber,
+        service: (invoice: PatientInvoice) => invoice.appointment?.service || '',
+        method: (invoice: PatientInvoice) => methodLabel(invoice.paymentMethod),
+        amount: (invoice: PatientInvoice) => invoice.total,
+        status: (invoice: PatientInvoice) => STATUS_LABELS[invoice.status] || invoice.status
+      }),
+    [filteredInvoices, invoiceSort]
+  );
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setInvoiceSearch(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportInvoicesCsv = () => {
+    downloadCsv<PatientInvoice>(csvFilename('mes-factures'), [
+      { header: 'Facture', accessor: (invoice) => invoice.invoiceNumber },
+      {
+        header: 'Date',
+        accessor: (invoice) => new Date(invoice.createdAt).toLocaleDateString('fr-FR')
+      },
+      { header: 'Séance', accessor: (invoice) => invoice.appointment?.service || 'Séance' },
+      { header: 'Modalité', accessor: (invoice) => methodLabel(invoice.paymentMethod) },
+      { header: 'Montant (€)', accessor: (invoice) => invoice.total },
+      { header: 'Statut', accessor: (invoice) => STATUS_LABELS[invoice.status] || invoice.status },
+      { header: 'Échéance', accessor: (invoice) => invoice.dueDate || '' },
+      { header: 'Notes', accessor: (invoice) => invoice.notes || '' }
+    ], sortedInvoices);
+
+    toast.success(`${sortedInvoices.length} facture(s) exportée(s)`);
   };
 
   return (
@@ -179,44 +246,67 @@ export const PatientBillingPage: React.FC = () => {
             <p className="font-semibold text-secondary-900">Mes factures</p>
             <p className="text-xs text-secondary-500">Chaque facture détaille la séance, le tarif et le mode de paiement.</p>
           </div>
-          <Receipt className="w-5 h-5 text-secondary-500" />
+          <div className="flex items-center gap-3">
+            <button
+              onClick={exportInvoicesCsv}
+              className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-lg border border-gray-200 text-secondary-700 hover:bg-gray-50 text-sm"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exporter CSV</span>
+            </button>
+            <Receipt className="w-5 h-5 text-secondary-500" />
+          </div>
         </div>
+
+        <div className="px-4 py-3 border-b border-gray-100">
+          <SearchInput
+            value={invoiceSearch}
+            onChange={setInvoiceSearch}
+            suggestions={invoiceSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher une facture (numéro, séance, statut...)"
+            ariaLabel="Rechercher une facture"
+          />
+        </div>
+
         {loading ? (
           <div className="p-6 text-center text-secondary-500">Chargement...</div>
         ) : invoices.length === 0 ? (
           <div className="p-6 text-center text-secondary-500">Aucune facture disponible.</div>
+        ) : sortedInvoices.length === 0 ? (
+          <div className="p-6 text-center text-secondary-500">Aucune facture ne correspond à votre recherche.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-100">
               <thead className="bg-gray-50 text-left text-xs font-semibold text-secondary-500">
                 <tr>
-                  <th className="px-4 py-3">Facture</th>
-                  <th className="px-4 py-3">Séance</th>
-                  <th className="px-4 py-3">Modalité</th>
-                  <th className="px-4 py-3">Montant</th>
-                  <th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <SortableTh label="Facture" sortKey="number" active={invoiceSort.key === 'number'} direction={invoiceSort.direction} onSort={handleInvoiceSort} />
+                  <SortableTh label="Séance" sortKey="service" active={invoiceSort.key === 'service'} direction={invoiceSort.direction} onSort={handleInvoiceSort} />
+                  <SortableTh label="Modalité" sortKey="method" active={invoiceSort.key === 'method'} direction={invoiceSort.direction} onSort={handleInvoiceSort} />
+                  <SortableTh label="Montant" sortKey="amount" active={invoiceSort.key === 'amount'} direction={invoiceSort.direction} onSort={handleInvoiceSort} align="right" />
+                  <SortableTh label="Statut" sortKey="status" active={invoiceSort.key === 'status'} direction={invoiceSort.direction} onSort={handleInvoiceSort} />
+                  <SortableTh label="Actions" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
-                {invoices.map((invoice) => (
-                  <tr key={invoice._id}>
-                    <td className="px-4 py-3">
+                {sortedInvoices.map((invoice) => (
+                  <tr key={invoice._id} data-search-id={invoice._id}>
+                    <td className="px-6 py-4">
                       <p className="font-medium text-secondary-900">{invoice.invoiceNumber}</p>
                       <p className="text-xs text-secondary-500">{new Date(invoice.createdAt).toLocaleDateString('fr-FR')}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4">
                       <p className="text-secondary-900">{invoice.appointment?.service || 'Séance'}</p>
                       <p className="text-xs text-secondary-500">{invoice.dueDate ? `Échéance ${new Date(invoice.dueDate).toLocaleDateString('fr-FR')}` : 'Échéance libre'}</p>
                     </td>
-                    <td className="px-4 py-3">{methodLabel(invoice.paymentMethod)}</td>
-                    <td className="px-4 py-3 font-semibold text-secondary-900">{invoice.total.toFixed(2)}€</td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4">{methodLabel(invoice.paymentMethod)}</td>
+                    <td className="px-6 py-4 font-semibold text-secondary-900 text-right">{invoice.total.toFixed(2)}€</td>
+                    <td className="px-6 py-4">
                       <span className={`inline-flex px-2 py-1 rounded-full text-xs ${invoice.status === 'paid' ? 'bg-green-50 text-green-700' : invoice.status === 'cancelled' ? 'bg-red-50 text-red-700' : 'bg-yellow-50 text-yellow-700'}`}>
                         {STATUS_LABELS[invoice.status] || invoice.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => handleDownload(invoice)}
                         className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-200 text-secondary-700 hover:bg-gray-50"

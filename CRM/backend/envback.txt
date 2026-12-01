@@ -50,3 +50,8 @@ WHATSAPP_REMINDER_LEAD_MINUTES=180
 WHATSAPP_REMINDER_RETRY_DELAY_MS=300000
 # Nombre maximal de tentatives par rappel, défaut 5
 WHATSAPP_REMINDER_MAX_RETRIES=5
+
+# Rappel WhatsApp du matin le jour du rendez-vous (backend only)
+WHATSAPP_MORNING_REMINDER_ENABLED=true
+# Heure locale d'envoi du rappel du matin (0-23), défaut 7 (07h00)
+WHATSAPP_MORNING_REMINDER_HOUR=7

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
   Plus,
-  Search,
+  Download,
   Edit,
   Trash2,
   Clock,
@@ -18,6 +18,9 @@ import {
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 interface NotificationSummaryEntry {
   status: 'pending' | 'sent' | 'failed' | 'retried';
@@ -108,6 +111,8 @@ export const AppointmentManagement: React.FC = () => {
     kineId: '',
     patientId: ''
   });
+
+  const [searchInput, setSearchInput] = useState('');
 
   const [patients, setPatients] = useState<any[]>([]);
   const [kines, setKines] = useState<any[]>([]);
@@ -316,30 +321,94 @@ export const AppointmentManagement: React.FC = () => {
   const selectedService = services.find(s => s._id === newAppointment.serviceId);
   const calculatedAmount = selectedService ? selectedService.price * (1 - (newAppointment.discount || 0) / 100) : 0;
 
+  const appointmentSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const term = searchInput.trim().toLowerCase();
+    if (!term) return [];
+    return appointments
+      .filter((appointment) =>
+        `${appointment.patient.firstName} ${appointment.patient.lastName} ${
+          appointment.patient.email
+        } ${appointment.kine.firstName} ${appointment.kine.lastName} ${
+          appointment.service.name
+        }`.toLowerCase().includes(term)
+      )
+      .slice(0, 8)
+      .map((appointment) => ({
+        id: appointment._id,
+        label: `${appointment.patient.firstName} ${appointment.patient.lastName}`,
+        description: `${appointment.service.name} · ${appointment.kine.firstName} ${appointment.kine.lastName}`,
+        meta: new Date(`${appointment.date}T${appointment.time}`).toLocaleDateString('fr-FR')
+      }));
+  }, [appointments, searchInput]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchInput(suggestion.label);
+    setFilters((prev) => ({ ...prev, search: suggestion.label }));
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportAppointmentsCsv = async () => {
+    try {
+      const params = new URLSearchParams({ page: '1', limit: '1000' });
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value) params.append(key, value);
+      });
+      const response = await apiClient.get(`appointments?${params}`);
+      const rows: Appointment[] = response.data.appointments || [];
+
+      downloadCsv<Appointment>(csvFilename('rendez-vous'), [
+        { header: 'Patient', accessor: (appointment) => `${appointment.patient.firstName} ${appointment.patient.lastName}` },
+        { header: 'Email patient', accessor: (appointment) => appointment.patient.email },
+        { header: 'Kinésithérapeute', accessor: (appointment) => `${appointment.kine.firstName} ${appointment.kine.lastName}` },
+        { header: 'Service', accessor: (appointment) => appointment.service.name },
+        { header: 'Date', accessor: (appointment) => new Date(appointment.date).toLocaleDateString('fr-FR') },
+        { header: 'Heure', accessor: (appointment) => appointment.time },
+        { header: 'Statut', accessor: (appointment) => appointment.status },
+        { header: 'Montant', accessor: (appointment) => appointment.finalAmount },
+        { header: 'Payé', accessor: (appointment) => (appointment.isPaid ? 'Oui' : 'Non') },
+        { header: 'Notes', accessor: (appointment) => appointment.notes || '' }
+      ], rows);
+
+      toast.success(`${rows.length} rendez-vous exporté(s)`);
+    } catch {
+      toast.error('Erreur lors de l\'export CSV');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">Gestion des Rendez-vous</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouveau RDV</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportAppointmentsCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouveau RDV</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Rechercher..."
+            <SearchInput
               value={filters.search}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onChange={setSearchInput}
+              onDebouncedChange={(value) => setFilters((prev) => ({ ...prev, search: value }))}
+              suggestions={appointmentSuggestions}
+              onSelect={handleSelectSuggestion}
+              placeholder="Rechercher..."
+              ariaLabel="Rechercher un rendez-vous"
             />
           </div>
 
@@ -428,7 +497,7 @@ export const AppointmentManagement: React.FC = () => {
                 </tr>
               ) : (
                 appointments.map((appointment) => (
-                  <tr key={appointment._id} className="hover:bg-gray-50">
+                  <tr key={appointment._id} data-search-id={appointment._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <User className="w-4 h-4 text-gray-400 mr-2" />

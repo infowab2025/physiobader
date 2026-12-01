@@ -10,6 +10,8 @@ const SESSION_TIMEOUT_MS = 10000;
 const CONFIRMATION_NOTIFICATION_TYPE = 'appointment:whatsapp-confirmation';
 // Notification type used to guarantee one WhatsApp cancellation per appointment.
 const CANCELLATION_NOTIFICATION_TYPE = 'appointment:whatsapp-cancellation';
+// Notification type used to send ONE WhatsApp notice per recorded modification.
+const MODIFICATION_NOTIFICATION_TYPE = 'appointment:whatsapp-modification';
 
 // OpenWA reports `ready` when the WhatsApp engine is connected (`connected` kept as alias).
 const CONNECTED_SESSION_STATUSES = ['ready', 'connected', 'working'];
@@ -234,6 +236,35 @@ const buildAppointmentCancellationMessage = (appointment, patient) => {
   return lines.join('\n');
 };
 
+// Sent when an appointment is modified: highlights the new date / time.
+const buildAppointmentModificationMessage = (appointment, patient, previous = {}) => {
+  const patientName = personName(patient, 'Patient');
+  const kineName = personName(appointment?.kine, 'votre kinésithérapeute');
+  const serviceName = typeof appointment?.service === 'object' && appointment?.service?.name
+    ? appointment.service.name
+    : 'votre séance';
+  const dateStr = formatDateFr(appointment?.date);
+  const timeStr = appointment?.time ? String(appointment.time) : '';
+  const previousDateStr = formatDateFr(previous?.date);
+  const previousTimeStr = previous?.time ? String(previous.time) : '';
+
+  const lines = [`Bonjour ${patientName},`, ''];
+  lines.push('Votre rendez-vous au cabinet PhysioBader Kiné a été modifié.');
+  lines.push('');
+  if (previousDateStr && previousDateStr !== dateStr) lines.push(`Ancienne date : ${previousDateStr}`);
+  if (previousTimeStr && timeStr && previousTimeStr !== timeStr) lines.push(`Ancienne heure : ${previousTimeStr}`);
+  if (dateStr) lines.push(`Nouvelle date : ${dateStr}`);
+  if (timeStr) lines.push(`Nouvelle heure : ${timeStr}`);
+  lines.push(`Kinésithérapeute : ${kineName}`);
+  lines.push(`Service : ${serviceName}`);
+  lines.push('');
+  lines.push('Merci de prendre note de ces nouvelles informations.');
+  lines.push('');
+  lines.push('Cabinet PhysioBader Kiné - KinéCare');
+
+  return lines.join('\n');
+};
+
 const resolvePatient = async (patientRef) => {
   if (!patientRef) return null;
   if (typeof patientRef === 'object' && patientRef.phone !== undefined && patientRef._id) {
@@ -248,19 +279,35 @@ const resolvePatient = async (patientRef) => {
   }
 };
 
-const notificationFilter = (appointmentId, type) => ({
+const notificationFilter = (appointmentId, type, dedupeKey) => ({
   appointment: appointmentId,
   channel: 'whatsapp',
-  type
+  type,
+  ...(dedupeKey ? { dedupeKey } : {})
 });
 
 // Value of the unique `dedupeKey` field (DB-level duplicate protection).
 const buildDedupeKey = (appointmentId, type) =>
   appointmentId && type ? `${String(appointmentId)}:${type}` : undefined;
 
+// One dedupe key per RECORDED modification (appointment revision), so each saved
+// modification gets exactly one message while a retry of the same event is blocked.
+const buildModificationDedupeKey = (appointment) => {
+  const appointmentId = appointment?._id;
+  if (!appointmentId) return undefined;
+  const revision = appointment.updatedAt
+    ? new Date(appointment.updatedAt).getTime()
+    : Date.now();
+  const date = appointment.date ? new Date(appointment.date).getTime() : 'na';
+  const time = appointment.time || 'na';
+  return `${String(appointmentId)}:${MODIFICATION_NOTIFICATION_TYPE}:${revision}:${date}:${time}`;
+};
+
 // Atomically reserve the single message slot for this appointment + type.
-const claimAppointmentNotification = async ({ appointmentId, type, patient, kine, chatId, message }) => {
-  const filter = notificationFilter(appointmentId, type);
+// A `dedupeKey` override scopes the slot to one specific event (modification).
+const claimAppointmentNotification = async ({ appointmentId, type, dedupeKey, patient, kine, chatId, message }) => {
+  const key = dedupeKey || buildDedupeKey(appointmentId, type);
+  const filter = notificationFilter(appointmentId, type, dedupeKey);
   const existing = await Notification.findOne(filter).sort({ createdAt: -1 });
 
   if (existing) {
@@ -287,7 +334,7 @@ const claimAppointmentNotification = async ({ appointmentId, type, patient, kine
       appointment: appointmentId,
       phoneNumber: chatId,
       type,
-      dedupeKey: buildDedupeKey(appointmentId, type),
+      dedupeKey: key,
       message,
       status: 'pending',
       retries: 0,
@@ -297,7 +344,9 @@ const claimAppointmentNotification = async ({ appointmentId, type, patient, kine
         provider: 'openwa',
         origin: type === CANCELLATION_NOTIFICATION_TYPE
           ? 'appointment_cancellation'
-          : 'appointment_confirmation',
+          : type === MODIFICATION_NOTIFICATION_TYPE
+            ? 'appointment_modification'
+            : 'appointment_confirmation',
         chatId
       }
     });
@@ -344,7 +393,7 @@ const persistFailure = async (notification, error) => {
 // Core entry point: sends (once per type) one appointment message to the patient.
 // Never throws for "disabled / not configured / no phone / session down":
 // it only throws when the actual WhatsApp send fails (callers must .catch()).
-async function sendAppointmentMessageOnce(appointment, { type, label, buildMessage }) {
+async function sendAppointmentMessageOnce(appointment, { type, label, buildMessage, dedupeKey }) {
   const appointmentId = appointment?._id || null;
   const logCtx = appointmentId ? `RDV ${appointmentId}` : 'RDV';
   const logLabel = label.toLowerCase();
@@ -397,6 +446,7 @@ async function sendAppointmentMessageOnce(appointment, { type, label, buildMessa
     claim = await claimAppointmentNotification({
       appointmentId,
       type,
+      dedupeKey,
       patient,
       kine: typeof appointment.kine === 'object' && appointment.kine?._id ? appointment.kine._id : appointment.kine,
       chatId,
@@ -442,13 +492,28 @@ function sendAppointmentCancellation(appointment) {
   });
 }
 
+// Modification notice sent when an appointment is updated (new date / new time).
+// One message per recorded modification: the dedupe key embeds the appointment revision.
+function sendAppointmentModification(appointment, context = {}) {
+  const previous = { date: context.previousDate, time: context.previousTime };
+  return sendAppointmentMessageOnce(appointment, {
+    type: MODIFICATION_NOTIFICATION_TYPE,
+    label: 'Modification',
+    dedupeKey: buildModificationDedupeKey(appointment),
+    buildMessage: (apt, patient) => buildAppointmentModificationMessage(apt, patient, previous)
+  });
+}
+
 module.exports = {
   CONFIRMATION_NOTIFICATION_TYPE,
   CANCELLATION_NOTIFICATION_TYPE,
+  MODIFICATION_NOTIFICATION_TYPE,
   buildChatId,
   buildDedupeKey,
+  buildModificationDedupeKey,
   buildAppointmentConfirmationMessage,
   buildAppointmentCancellationMessage,
+  buildAppointmentModificationMessage,
   getSession,
   isSessionConnected,
   assertSessionConnected,
@@ -456,5 +521,6 @@ module.exports = {
   isWhatsAppEnabled,
   sendWhatsAppMessage,
   sendAppointmentConfirmation,
-  sendAppointmentCancellation
+  sendAppointmentCancellation,
+  sendAppointmentModification
 };

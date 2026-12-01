@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { apiClient, ApiResponse } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { Pagination, SortableTh } from '../Common/TableControls';
+import { csvFilename, downloadCsv } from '../../utils/csv';
+import { SortState, paginate, sortRows, toggleSort } from '../../utils/table';
 
 type PaymentStatus = 'pending' | 'completed' | 'failed' | 'refunded';
 const PAYMENT_STATUS_VALUES: PaymentStatus[] = ['pending', 'completed', 'failed', 'refunded'];
@@ -174,6 +179,68 @@ export const PaymentSystem: React.FC = () => {
     endDate: ''
   });
 
+  const [paymentsSort, setPaymentsSort] = useState<SortState | null>(null);
+  const [invoicesSort, setInvoicesSort] = useState<SortState | null>(null);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [invoicesPage, setInvoicesPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  const getPaymentMethodLabel = (method: string) => {
+    const labels = {
+      cash: 'Espèces',
+      card: 'Carte bancaire',
+      transfer: 'Virement',
+      check: 'Chèque'
+    };
+    return labels[method as keyof typeof labels] || method;
+  };
+
+  const getStatusLabel = (status: string) => {
+    const labels = {
+      pending: 'En attente',
+      completed: 'Complété',
+      failed: 'Échoué',
+      refunded: 'Remboursé'
+    };
+    return labels[status as keyof typeof labels] || status;
+  };
+
+  const getStatusColor = (status: string) => {
+    const colors = {
+      pending: 'bg-yellow-100 text-yellow-800',
+      completed: 'bg-green-100 text-green-800',
+      failed: 'bg-red-100 text-red-800',
+      refunded: 'bg-gray-100 text-gray-800'
+    };
+    return colors[status as keyof typeof colors] || 'bg-gray-100 text-gray-800';
+  };
+
+  const getMethodColor = (method: string) => {
+    const colors = {
+      cash: 'bg-green-100 text-green-800',
+      card: 'bg-blue-100 text-blue-800',
+      transfer: 'bg-purple-100 text-purple-800',
+      check: 'bg-orange-100 text-orange-800'
+    };
+    return colors[method as keyof typeof colors] || 'bg-gray-100 text-gray-800';
+  };
+
+  const updateFilters = (patch: Partial<typeof filters>) => {
+    setFilters((previous) => ({ ...previous, ...patch }));
+    setPaymentsPage(1);
+    setInvoicesPage(1);
+  };
+
+  const handleInvoiceSort = (key: string) => {
+    setInvoicesSort((current) => toggleSort(current, key));
+    setInvoicesPage(1);
+  };
+
+  const handlePaymentSort = (key: string) => {
+    setPaymentsSort((current) => toggleSort(current, key));
+    setPaymentsPage(1);
+  };
+
   const filteredPayments = useMemo(() => {
     const normalizedSearch = patientSearch.trim().toLowerCase();
     if (!normalizedSearch) return payments;
@@ -196,24 +263,104 @@ export const PaymentSystem: React.FC = () => {
     });
   }, [invoices, invoiceSearch]);
 
+  const sortedPayments = useMemo(
+    () =>
+      sortRows(filteredPayments, paymentsSort, {
+        receipt: (payment) => payment.receiptNumber,
+        date: (payment) => new Date(payment.createdAt),
+        patient: (payment) => `${payment.patient.firstName} ${payment.patient.lastName}`,
+        service: (payment) => payment.appointment?.service?.name || '',
+        amount: (payment) => payment.amount,
+        method: (payment) => payment.method,
+        status: (payment) => payment.status
+      }),
+    [filteredPayments, paymentsSort]
+  );
+
+  const sortedInvoices = useMemo(
+    () =>
+      sortRows(filteredInvoices, invoicesSort, {
+        invoice: (invoice) => invoice.invoiceNumber,
+        date: (invoice) => new Date(invoice.createdAt),
+        patient: (invoice) => `${invoice.patient.firstName} ${invoice.patient.lastName}`,
+        amount: (invoice) => invoice.total,
+        method: (invoice) => invoice.paymentMethod,
+        dueDate: (invoice) => (invoice.dueDate ? new Date(invoice.dueDate) : null),
+        status: (invoice) => invoice.status
+      }),
+    [filteredInvoices, invoicesSort]
+  );
+
+  const visiblePayments = useMemo(
+    () => paginate(sortedPayments, paymentsPage, PAGE_SIZE),
+    [sortedPayments, paymentsPage]
+  );
+  const visibleInvoices = useMemo(
+    () => paginate(sortedInvoices, invoicesPage, PAGE_SIZE),
+    [sortedInvoices, invoicesPage]
+  );
+
+  const paymentSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const term = patientSearch.trim().toLowerCase();
+    if (!term) return [];
+    const seen = new Set<string>();
+    return filteredPayments
+      .filter((payment) => {
+        const name = `${payment.patient.firstName} ${payment.patient.lastName}`;
+        if (!name.toLowerCase().includes(term)) return false;
+        if (seen.has(payment.patient._id)) return false;
+        seen.add(payment.patient._id);
+        return true;
+      })
+      .slice(0, 8)
+      .map((payment) => ({
+        id: payment._id,
+        label: `${payment.patient.firstName} ${payment.patient.lastName}`,
+        description: payment.receiptNumber,
+        meta: getStatusLabel(payment.status)
+      }));
+  }, [filteredPayments, patientSearch]);
+
+  const invoiceSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const term = invoiceSearch.trim().toLowerCase();
+    if (!term) return [];
+    return filteredInvoices
+      .filter((invoice) =>
+        `${invoice.invoiceNumber} ${invoice.patient.firstName} ${invoice.patient.lastName}`
+          .toLowerCase()
+          .includes(term)
+      )
+      .slice(0, 8)
+      .map((invoice) => ({
+        id: invoice._id,
+        label: invoice.invoiceNumber,
+        description: `${invoice.patient.firstName} ${invoice.patient.lastName}`,
+        meta: `${invoice.total.toFixed(2)}€`
+      }));
+  }, [filteredInvoices, invoiceSearch]);
+
   useEffect(() => {
-    fetchPayments();
     fetchPatients();
     fetchKines();
     fetchAppointments();
     fetchInvoices();
+  }, []);
+
+  useEffect(() => {
+    fetchPayments();
   }, [filters]);
 
   const fetchPayments = async () => {
     try {
       setLoading(true);
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ page: '1', limit: '1000' });
       Object.entries(filters).forEach(([key, value]) => {
         if (value) params.append(key, value);
       });
 
       const response = await apiClient.get(`payments?${params}`);
       setPayments(response.data.payments || []);
+      setPaymentsPage(1);
     } catch (error) {
       toast.error('Erreur lors du chargement des paiements');
     } finally {
@@ -252,10 +399,10 @@ export const PaymentSystem: React.FC = () => {
 
   const fetchAppointments = async () => {
     try {
-      const response = await apiClient.get<ApiResponse<Appointment[]>>('appointments', {
+      const response = await apiClient.get<{ appointments?: Appointment[]; data?: Appointment[] }>('appointments', {
         params: { isPaid: false }
       });
-      setAppointments(response.data.data || []);
+      setAppointments(response.data.appointments || response.data.data || []);
     } catch (error) {
       console.error('Erreur lors du chargement des rendez-vous:', error);
       toast.error('Erreur lors du chargement des rendez-vous');
@@ -441,44 +588,74 @@ export const PaymentSystem: React.FC = () => {
     window.URL.revokeObjectURL(url);
   };
 
-  const getPaymentMethodLabel = (method: string) => {
-    const labels = {
-      cash: 'Espèces',
-      card: 'Carte bancaire',
-      transfer: 'Virement',
-      check: 'Chèque'
-    };
-    return labels[method as keyof typeof labels] || method;
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels = {
+  const getInvoiceStatusLabel = (status: InvoiceStatus) => {
+    const labels: Record<InvoiceStatus, string> = {
+      draft: 'Brouillon',
       pending: 'En attente',
-      completed: 'Complété',
-      failed: 'Échoué',
-      refunded: 'Remboursé'
+      paid: 'Payée',
+      cancelled: 'Annulée'
     };
-    return labels[status as keyof typeof labels] || status;
+    return labels[status] || status;
   };
 
-  const getStatusColor = (status: string) => {
-    const colors = {
-      pending: 'bg-yellow-100 text-yellow-800',
-      completed: 'bg-green-100 text-green-800',
-      failed: 'bg-red-100 text-red-800',
-      refunded: 'bg-gray-100 text-gray-800'
-    };
-    return colors[status as keyof typeof colors] || 'bg-gray-100 text-gray-800';
+  const exportInvoicesCsv = () => {
+    downloadCsv<Invoice>(csvFilename('factures'), [
+      { header: 'N° facture', accessor: (invoice) => invoice.invoiceNumber },
+      { header: 'Patient', accessor: (invoice) => `${invoice.patient.firstName} ${invoice.patient.lastName}` },
+      {
+        header: 'Kinésithérapeute',
+        accessor: (invoice) => (invoice.kine ? `${invoice.kine.firstName} ${invoice.kine.lastName}` : '')
+      },
+      { header: 'Montant total (€)', accessor: (invoice) => invoice.total.toFixed(2) },
+      { header: 'Remise (%)', accessor: (invoice) => invoice.discount || 0 },
+      { header: 'Modalité', accessor: (invoice) => getPaymentMethodLabel(invoice.paymentMethod) },
+      {
+        header: 'Échéance',
+        accessor: (invoice) =>
+          invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString('fr-FR') : ''
+      },
+      { header: 'Statut', accessor: (invoice) => getInvoiceStatusLabel(invoice.status) },
+      {
+        header: 'Créée le',
+        accessor: (invoice) => new Date(invoice.createdAt).toLocaleDateString('fr-FR')
+      },
+      {
+        header: 'Détail',
+        accessor: (invoice) =>
+          (invoice.items || [])
+            .map((item) => `${item.quantity} x ${item.description} @ ${item.unitPrice}`)
+            .join(' | ')
+      },
+      { header: 'Notes', accessor: (invoice) => invoice.notes || '' }
+    ], sortedInvoices);
+
+    toast.success(`${sortedInvoices.length} facture(s) exportée(s)`);
   };
 
-  const getMethodColor = (method: string) => {
-    const colors = {
-      cash: 'bg-green-100 text-green-800',
-      card: 'bg-blue-100 text-blue-800',
-      transfer: 'bg-purple-100 text-purple-800',
-      check: 'bg-orange-100 text-orange-800'
-    };
-    return colors[method as keyof typeof colors] || 'bg-gray-100 text-gray-800';
+  const exportPaymentsCsv = () => {
+    downloadCsv<Payment>(csvFilename('paiements'), [
+      { header: 'N° reçu', accessor: (payment) => payment.receiptNumber },
+      {
+        header: 'Date',
+        accessor: (payment) => new Date(payment.createdAt).toLocaleDateString('fr-FR')
+      },
+      { header: 'Patient', accessor: (payment) => `${payment.patient.firstName} ${payment.patient.lastName}` },
+      {
+        header: 'Kinésithérapeute',
+        accessor: (payment) => (payment.kine ? `${payment.kine.firstName} ${payment.kine.lastName}` : '')
+      },
+      {
+        header: 'Service',
+        accessor: (payment) => payment.appointment?.service?.name || 'Paiement direct'
+      },
+      { header: 'Montant (€)', accessor: (payment) => payment.amount.toFixed(2) },
+      { header: 'Méthode', accessor: (payment) => getPaymentMethodLabel(payment.method) },
+      { header: 'Statut', accessor: (payment) => getStatusLabel(payment.status) },
+      { header: 'Transaction', accessor: (payment) => payment.transactionId || '' },
+      { header: 'Notes', accessor: (payment) => payment.notes || '' }
+    ], sortedPayments);
+
+    toast.success(`${sortedPayments.length} paiement(s) exporté(s)`);
   };
 
   return (
@@ -498,27 +675,23 @@ export const PaymentSystem: React.FC = () => {
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div className="md:col-span-2">
-            <input
-              type="text"
+            <SearchInput
               value={patientSearch}
-              onChange={(e) => setPatientSearch(e.target.value)}
-              list="patient-suggestions"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              onChange={setPatientSearch}
+              suggestions={paymentSuggestions}
+              onSelect={(suggestion) => {
+                setPaymentsPage(1);
+                focusSearchTarget(suggestion.id);
+              }}
+              className="w-full"
               placeholder="Rechercher un patient"
+              ariaLabel="Rechercher un paiement par patient"
             />
-            <datalist id="patient-suggestions">
-              {patients.map((patient) => (
-                <option
-                  key={patient._id}
-                  value={`${patient.firstName} ${patient.lastName}`}
-                />
-              ))}
-            </datalist>
           </div>
 
           <select
             value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+            onChange={(e) => updateFilters({ status: e.target.value })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           >
             <option value="">Tous les statuts</option>
@@ -530,7 +703,7 @@ export const PaymentSystem: React.FC = () => {
 
           <select
             value={filters.method}
-            onChange={(e) => setFilters({ ...filters, method: e.target.value })}
+            onChange={(e) => updateFilters({ method: e.target.value })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           >
             <option value="">Toutes les méthodes</option>
@@ -543,7 +716,7 @@ export const PaymentSystem: React.FC = () => {
           <input
             type="date"
             value={filters.startDate}
-            onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+            onChange={(e) => updateFilters({ startDate: e.target.value })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
             placeholder="Date de début"
           />
@@ -551,7 +724,7 @@ export const PaymentSystem: React.FC = () => {
           <input
             type="date"
             value={filters.endDate}
-            onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+            onChange={(e) => updateFilters({ endDate: e.target.value })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
             placeholder="Date de fin"
           />
@@ -575,17 +748,34 @@ export const PaymentSystem: React.FC = () => {
         </div>
 
         <div className="px-6 py-4 border-b border-gray-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="relative w-full md:max-w-xs">
-            <input
-              type="text"
-              placeholder="Rechercher une facture..."
+          <div className="w-full md:max-w-xs">
+            <SearchInput
               value={invoiceSearch}
-              onChange={(e) => setInvoiceSearch(e.target.value)}
-              className="w-full pl-3 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              onChange={(value) => {
+                setInvoiceSearch(value);
+                setInvoicesPage(1);
+              }}
+              suggestions={invoiceSuggestions}
+              onSelect={(suggestion) => {
+                setInvoicesPage(1);
+                focusSearchTarget(suggestion.id);
+              }}
+              placeholder="Rechercher une facture..."
+              ariaLabel="Rechercher une facture"
             />
           </div>
-          <div className="text-sm text-secondary-500">
-            Total: {invoices.length} • En attente: {invoices.filter((inv) => inv.status === 'pending').length}
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-secondary-500">
+              Total: {invoices.length} • Résultats: {sortedInvoices.length} • En attente:{' '}
+              {invoices.filter((inv) => inv.status === 'pending').length}
+            </div>
+            <button
+              onClick={exportInvoicesCsv}
+              className="inline-flex items-center space-x-2 px-3 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 text-sm text-secondary-700"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exporter CSV</span>
+            </button>
           </div>
         </div>
 
@@ -593,25 +783,61 @@ export const PaymentSystem: React.FC = () => {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Facture</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Patient</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Montant</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Modalité</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Échéance</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Statut</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-secondary-500 uppercase tracking-wider">Actions</th>
+                <SortableTh
+                  label="Facture"
+                  sortKey="invoice"
+                  active={invoicesSort?.key === 'invoice'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh
+                  label="Patient"
+                  sortKey="patient"
+                  active={invoicesSort?.key === 'patient'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh
+                  label="Montant"
+                  sortKey="amount"
+                  active={invoicesSort?.key === 'amount'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh
+                  label="Modalité"
+                  sortKey="method"
+                  active={invoicesSort?.key === 'method'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh
+                  label="Échéance"
+                  sortKey="dueDate"
+                  active={invoicesSort?.key === 'dueDate'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh
+                  label="Statut"
+                  sortKey="status"
+                  active={invoicesSort?.key === 'status'}
+                  direction={invoicesSort?.direction}
+                  onSort={handleInvoiceSort}
+                />
+                <SortableTh label="Actions" />
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredInvoices.length === 0 ? (
+              {visibleInvoices.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-6 text-center text-sm text-secondary-500">
                     Aucune facture trouvée
                   </td>
                 </tr>
               ) : (
-                filteredInvoices.map((invoice) => (
-                  <tr key={invoice._id}>
+                visibleInvoices.map((invoice) => (
+                  <tr key={invoice._id} data-search-id={invoice._id}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="font-semibold text-secondary-900">{invoice.invoiceNumber}</div>
                       <div className="text-xs text-secondary-500">{new Date(invoice.createdAt).toLocaleDateString('fr-FR')}</div>
@@ -671,35 +897,77 @@ export const PaymentSystem: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={invoicesPage}
+          totalPages={Math.ceil(sortedInvoices.length / PAGE_SIZE)}
+          onPageChange={setInvoicesPage}
+        />
       </div>
 
       {/* Payments Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div className="px-6 pt-6 pb-2 flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-semibold text-secondary-900">Paiements</h2>
+            <p className="text-sm text-secondary-500">
+              {sortedPayments.length} paiement(s) correspondant aux filtres
+            </p>
+          </div>
+          <button
+            onClick={exportPaymentsCsv}
+            className="inline-flex items-center space-x-2 px-3 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 text-sm text-secondary-700"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Reçu
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Patient
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Service
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Montant
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Méthode
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Statut
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
+                <SortableTh
+                  label="Reçu"
+                  sortKey="receipt"
+                  active={paymentsSort?.key === 'receipt'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh
+                  label="Patient"
+                  sortKey="patient"
+                  active={paymentsSort?.key === 'patient'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh
+                  label="Service"
+                  sortKey="service"
+                  active={paymentsSort?.key === 'service'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh
+                  label="Montant"
+                  sortKey="amount"
+                  active={paymentsSort?.key === 'amount'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh
+                  label="Méthode"
+                  sortKey="method"
+                  active={paymentsSort?.key === 'method'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh
+                  label="Statut"
+                  sortKey="status"
+                  active={paymentsSort?.key === 'status'}
+                  direction={paymentsSort?.direction}
+                  onSort={handlePaymentSort}
+                />
+                <SortableTh label="Actions" />
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -709,15 +977,15 @@ export const PaymentSystem: React.FC = () => {
                     Chargement...
                   </td>
                 </tr>
-              ) : filteredPayments.length === 0 ? (
+              ) : visiblePayments.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                     Aucun paiement trouvé
                   </td>
                 </tr>
               ) : (
-                filteredPayments.map((payment) => (
-                  <tr key={payment._id} className="hover:bg-gray-50">
+                visiblePayments.map((payment) => (
+                  <tr key={payment._id} data-search-id={payment._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <Receipt className="w-4 h-4 text-gray-400 mr-2" />
@@ -827,6 +1095,11 @@ export const PaymentSystem: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={paymentsPage}
+          totalPages={Math.ceil(sortedPayments.length / PAGE_SIZE)}
+          onPageChange={setPaymentsPage}
+        />
       </div>
 
       {/* Invoice Modal */}

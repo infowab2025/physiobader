@@ -10,7 +10,7 @@ const User = require('../models/User');
 // @access  Private
 const getPayments = async (req, res) => {
   try {
-    const { status, method, page = 1, limit = 10 } = req.query;
+    const { status, method, page = 1, limit = 10, startDate, endDate, search } = req.query;
     const filter = {};
 
     // Role-based filtering
@@ -20,6 +20,33 @@ const getPayments = async (req, res) => {
 
     if (status) filter.status = status;
     if (method) filter.method = method;
+
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(`${startDate}T00:00:00.000`);
+      }
+      if (endDate) {
+        filter.createdAt.$lte = new Date(`${endDate}T23:59:59.999`);
+      }
+    }
+
+    if (search) {
+      const searchRegex = { $regex: search, $options: 'i' };
+      const matchingPatients = await User.find({
+        $or: [{ firstName: searchRegex }, { lastName: searchRegex }, { email: searchRegex }]
+      }).limit(500);
+
+      const orConditions = [
+        { receiptNumber: searchRegex },
+        { transactionId: searchRegex },
+        { notes: searchRegex }
+      ];
+      if (matchingPatients.length > 0) {
+        orConditions.push({ patient: { $in: matchingPatients.map((patient) => patient._id) } });
+      }
+      filter.$or = orConditions;
+    }
 
     const payments = await Payment.find(filter)
       .populate('appointment')

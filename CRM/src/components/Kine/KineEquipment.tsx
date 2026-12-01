@@ -8,7 +8,6 @@ import {
   Lock,
   Unlock,
   RefreshCcw,
-  Search,
   Users,
   Clock,
   Timer,
@@ -20,6 +19,8 @@ import {
   MapPin,
 } from 'lucide-react';
 import { useResourceReservations, ResourceReservation } from '../../hooks/useResourceReservations';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface EquipmentItem {
   _id: string;
@@ -466,6 +467,29 @@ export const KineEquipment: React.FC = () => {
     ? 'Rechercher un matériel...'
     : 'Rechercher une salle...';
 
+  const resourceSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!search.trim()) return [];
+    if (activeTab === 'equipment') {
+      return filteredEquipment.slice(0, 8).map((item) => ({
+        id: item._id,
+        label: item.name,
+        description: item.description || undefined,
+        meta: item.status
+      }));
+    }
+    return filteredRooms.slice(0, 8).map((room) => ({
+      id: room._id,
+      label: room.name,
+      description: room.number ? `Salle ${room.number}` : undefined,
+      meta: `${(room.equipment || []).length} équipement(s)`
+    }));
+  }, [activeTab, filteredEquipment, filteredRooms, search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearch(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
+
   const isLoading = activeTab === 'equipment' ? loading : roomsLoading;
   const hasResults = activeTab === 'equipment' ? filteredEquipment.length > 0 : filteredRooms.length > 0;
 
@@ -568,13 +592,13 @@ export const KineEquipment: React.FC = () => {
             </button>
           </div>
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder={searchPlaceholder}
+            <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onChange={setSearch}
+              suggestions={resourceSuggestions}
+              onSelect={handleSelectSuggestion}
+              placeholder={searchPlaceholder}
+              ariaLabel="Rechercher une ressource"
             />
           </div>
           {activeTab === 'rooms' && (
@@ -622,7 +646,7 @@ export const KineEquipment: React.FC = () => {
             const scheduledByOthers = resourceReservations.filter((reservation) => reservation.kineId !== user?._id && reservation.status === 'scheduled');
 
             return (
-              <div key={item._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+              <div key={item._id} data-search-id={item._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <div className="flex items-center space-x-2">
@@ -775,7 +799,7 @@ export const KineEquipment: React.FC = () => {
             const occupiedByOther = Boolean(activeReservation && !activeByYou);
 
             return (
-              <div key={room._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+              <div key={room._id} data-search-id={room._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center space-x-2">

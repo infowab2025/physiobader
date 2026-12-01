@@ -4,7 +4,7 @@ const Payment = require('../models/Payment');
 const Appointment = require('../models/Appointment');
 const User = require('../models/User');
 
-const buildInvoiceFilter = (req) => {
+const buildInvoiceFilter = async (req) => {
   const filter = {};
   if (req.user.role === 'patient') {
     filter.patient = req.user._id;
@@ -19,7 +19,16 @@ const buildInvoiceFilter = (req) => {
     filter.kine = req.query.kineId;
   }
   if (req.query.search) {
-    filter.invoiceNumber = { $regex: req.query.search, $options: 'i' };
+    const searchRegex = { $regex: String(req.query.search), $options: 'i' };
+    const matchingPatients = await User.find({
+      $or: [{ firstName: searchRegex }, { lastName: searchRegex }, { email: searchRegex }]
+    }).limit(500);
+
+    const orConditions = [{ invoiceNumber: searchRegex }];
+    if (matchingPatients.length > 0) {
+      orConditions.push({ patient: { $in: matchingPatients.map((patient) => patient._id) } });
+    }
+    filter.$or = orConditions;
   }
   return filter;
 };
@@ -37,13 +46,28 @@ const ensureKineExists = async (kineId) => {
 
 const listInvoices = async (req, res) => {
   try {
-    const filter = buildInvoiceFilter(req);
-    const invoices = await Invoice.find(filter)
+    const filter = await buildInvoiceFilter(req);
+    const { page, limit } = req.query;
+    const query = Invoice.find(filter)
       .populate('patient', 'firstName lastName email phone')
       .populate('kine', 'firstName lastName email')
       .populate('appointment', 'date time service')
       .sort({ createdAt: -1 });
 
+    if (page && limit) {
+      const safeLimit = Math.max(1, Number.parseInt(limit, 10) || 10);
+      const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+      const invoices = await query.limit(safeLimit).skip((safePage - 1) * safeLimit);
+      const total = await Invoice.countDocuments(filter);
+      return res.json({
+        invoices,
+        totalPages: Math.ceil(total / safeLimit),
+        currentPage: safePage,
+        total
+      });
+    }
+
+    const invoices = await query;
     res.json({ invoices });
   } catch (error) {
     console.error('List invoices error:', error);

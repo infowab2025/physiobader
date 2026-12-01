@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Plus,
-  Search,
+  Download,
   Edit,
   Trash2,
   UserCheck,
@@ -18,6 +18,9 @@ import {
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../../utils/phone';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 const formatPhoneForDisplay = (raw?: string | null) => {
   if (!raw) return '';
@@ -290,11 +293,79 @@ export const PatientManagement: React.FC = () => {
     patient.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const patientSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredPatients.slice(0, 8).map((patient) => ({
+      id: patient._id,
+      label: `${patient.firstName} ${patient.lastName}`,
+      description: patient.email,
+      meta: patient.patientNumber ? `N° ${patient.patientNumber}` : undefined
+    }));
+  }, [filteredPatients, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const patient = patients.find((item) => item._id === suggestion.id);
+    if (patient) {
+      setViewingPatient(patient);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportPatientsCsv = () => {
+    downloadCsv<Patient>(csvFilename('patients'), [
+      {
+        header: 'Nom complet',
+        accessor: (patient) => `${patient.firstName} ${patient.lastName}`
+      },
+      { header: 'N° patient', accessor: (patient) => patient.patientNumber ?? '' },
+      { header: 'Email', accessor: (patient) => patient.email },
+      { header: 'Téléphone', accessor: (patient) => patient.phone || '' },
+      {
+        header: 'Date de naissance',
+        accessor: (patient) =>
+          patient.birthDate ? new Date(patient.birthDate).toLocaleDateString('fr-FR') : ''
+      },
+      { header: 'Adresse', accessor: (patient) => patient.address || '' },
+      {
+        header: 'Kinésithérapeute',
+        accessor: (patient) =>
+          patient.assignedKine
+            ? `${patient.assignedKine.firstName} ${patient.assignedKine.lastName}`
+            : ''
+      },
+      {
+        header: 'Séances restantes',
+        accessor: (patient) => patient.nombreDeSeance ?? ''
+      },
+      {
+        header: 'Pathologies',
+        accessor: (patient) =>
+          (patient.pathologies || []).map((pathology) => pathology.name).join(' | ')
+      },
+      { header: 'Statut', accessor: (patient) => (patient.isActive ? 'Actif' : 'Inactif') },
+      {
+        header: 'Créé le',
+        accessor: (patient) => new Date(patient.createdAt).toLocaleDateString('fr-FR')
+      }
+    ], filteredPatients);
+
+    toast.success(`${filteredPatients.length} patient(s) exporté(s)`);
+  };
+
   return (
     <>
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-secondary-900">Gestion des Patients</h1>
+          <div className="flex items-center space-x-3">
+          <button
+            onClick={exportPatientsCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
           <button
             onClick={() => {
               setEditingPatient(null);
@@ -308,28 +379,29 @@ export const PatientManagement: React.FC = () => {
             <span>Nouveau Patient</span>
           </button>
         </div>
+      </div>
 
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Rechercher un patient..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
+      <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+        <div className="relative">
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            suggestions={patientSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher un patient..."
+            ariaLabel="Rechercher un patient"
+          />
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {loading ? (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {loading ? (
             <div className="col-span-full text-center py-8 text-gray-500">Chargement...</div>
           ) : filteredPatients.length === 0 ? (
             <div className="col-span-full text-center py-8 text-gray-500">Aucun patient trouvé</div>
           ) : (
             filteredPatients.map((patient) => (
-              <div key={patient._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+              <div key={patient._id} data-search-id={patient._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center space-x-3">
                     <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">

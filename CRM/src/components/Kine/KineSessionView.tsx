@@ -10,6 +10,8 @@ import {
   FileText,
   Download
 } from 'lucide-react';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface Appointment {
   _id: string;
@@ -96,11 +98,6 @@ export const KineSessionView: React.FC = () => {
   const [documentsError, setDocumentsError] = useState<string | null>(null);
   const apiBaseUrl = apiClient.defaults.baseURL || '';
 
-  const searchSuggestions = useMemo(() => {
-    const entries = completedAppointments.map(appt => `${appt.patient.firstName} ${appt.patient.lastName}`.trim());
-    return Array.from(new Set(entries.filter(Boolean))).slice(0, 10);
-  }, [completedAppointments]);
-
   useEffect(() => {
     if (user?._id) {
       fetchCompletedAppointments();
@@ -186,6 +183,21 @@ export const KineSessionView: React.FC = () => {
     });
   }, [completedAppointments, filters.search]);
 
+  const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!filters.search.trim()) return [];
+    return filteredAppointments.slice(0, 8).map((appt) => ({
+      id: appt._id,
+      label: `${appt.patient.firstName} ${appt.patient.lastName}`.trim(),
+      description: appt.service.name,
+      meta: new Date(`${appt.date}T${appt.time}`).toLocaleDateString('fr-FR')
+    }));
+  }, [filteredAppointments, filters.search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setFilters((prev) => ({ ...prev, search: suggestion.label }));
+    focusSearchTarget(suggestion.id);
+  };
+
   return (
     <div className="space-y-6">
       <div className="space-y-2">
@@ -197,19 +209,16 @@ export const KineSessionView: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-secondary-500">Recherche</label>
-            <input
-              type="text"
-              value={filters.search}
-              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-              placeholder="Patient, service..."
-              className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-              list="kine-session-search"
-            />
-            <datalist id="kine-session-search">
-              {searchSuggestions.map((suggestion) => (
-                <option key={suggestion} value={suggestion} />
-              ))}
-            </datalist>
+            <div className="mt-1">
+              <SearchInput
+                value={filters.search}
+                onChange={(value) => setFilters(prev => ({ ...prev, search: value }))}
+                suggestions={searchSuggestions}
+                onSelect={handleSelectSuggestion}
+                placeholder="Patient, service..."
+                ariaLabel="Rechercher une séance"
+              />
+            </div>
           </div>
           <div>
             <label className="text-xs font-medium text-secondary-500">Date</label>
@@ -240,11 +249,15 @@ export const KineSessionView: React.FC = () => {
       {loading ? (
         <div className="text-center py-8 text-gray-500">Chargement des séances...</div>
       ) : filteredAppointments.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">Aucune séance terminée trouvée.</div>
+        <div className="text-center py-8 text-gray-500">
+          {completedAppointments.length === 0
+            ? 'Aucune séance terminée trouvée.'
+            : 'Aucune séance ne correspond à votre recherche.'}
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAppointments.map((appt) => (
-            <div key={appt._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+            <div key={appt._id} data-search-id={appt._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold text-secondary-900">
                   <User className="inline-block w-5 h-5 mr-2 text-primary-600" />

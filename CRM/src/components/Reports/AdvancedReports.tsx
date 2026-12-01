@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   BarChart3, 
   TrendingUp, 
@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { SortableTh } from '../Common/TableControls';
+import { csvFilename, downloadCsv } from '../../utils/csv';
+import { SortState, sortRows, toggleSort } from '../../utils/table';
 
 interface ReportData {
   revenue: {
@@ -57,6 +60,7 @@ export const AdvancedReports: React.FC = () => {
     endDate: new Date().toISOString().split('T')[0]
   });
   const [reportType, setReportType] = useState<'overview' | 'revenue' | 'performance' | 'satisfaction'>('overview');
+  const [kineSort, setKineSort] = useState<SortState>({ key: 'sessions', direction: 'desc' });
 
   useEffect(() => {
     fetchReportData();
@@ -121,21 +125,31 @@ export const AdvancedReports: React.FC = () => {
     }
   };
 
+  const kinePerformance = useMemo(
+    () =>
+      sortRows(data?.kines.performance || [], kineSort, {
+        name: (kine) => kine.name,
+        sessions: (kine) => kine.sessions,
+        revenue: (kine) => kine.revenue,
+        satisfaction: (kine) => kine.satisfaction,
+        attendance: (kine) => kine.attendanceRate
+      }),
+    [data, kineSort]
+  );
+
+  const handleKineSort = (key: string) => {
+    setKineSort((current) => toggleSort(current, key));
+  };
+
   const exportReport = (format: 'csv' | 'pdf') => {
     if (!data) return;
 
     if (format === 'csv') {
-      const csvContent = [
-        ['Période', 'Revenus', 'Nombre de séances'],
-        ...data.revenue.byPeriod.map(item => [item.period, item.amount, item.count])
-      ].map(row => row.join(',')).join('\n');
-      
-      const blob = new Blob([csvContent], { type: 'text/csv' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `rapport-${reportType}-${dateRange.startDate}.csv`;
-      a.click();
+      downloadCsv(csvFilename(`rapport-${reportType}-${dateRange.startDate}`), [
+        { header: 'Période', accessor: (item: { period: string; amount: number; count: number }) => item.period },
+        { header: 'Revenus', accessor: (item: { period: string; amount: number; count: number }) => item.amount },
+        { header: 'Nombre de séances', accessor: (item: { period: string; amount: number; count: number }) => item.count }
+      ], data.revenue.byPeriod);
     } else {
       toast.info('Export PDF en cours de développement');
     }
@@ -284,16 +298,16 @@ export const AdvancedReports: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kinésithérapeute</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Séances</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Revenus</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satisfaction</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Présence</th>
+                <SortableTh label="Kinésithérapeute" sortKey="name" active={kineSort.key === 'name'} direction={kineSort.direction} onSort={handleKineSort} />
+                <SortableTh label="Séances" sortKey="sessions" active={kineSort.key === 'sessions'} direction={kineSort.direction} onSort={handleKineSort} />
+                <SortableTh label="Revenus" sortKey="revenue" active={kineSort.key === 'revenue'} direction={kineSort.direction} onSort={handleKineSort} />
+                <SortableTh label="Satisfaction" sortKey="satisfaction" active={kineSort.key === 'satisfaction'} direction={kineSort.direction} onSort={handleKineSort} />
+                <SortableTh label="Présence" sortKey="attendance" active={kineSort.key === 'attendance'} direction={kineSort.direction} onSort={handleKineSort} />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {data?.kines.performance.map((kine, index) => (
-                <tr key={index} className="hover:bg-gray-50">
+              {kinePerformance.map((kine, index) => (
+                <tr key={`${kine.name}-${index}`} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-secondary-900">{kine.name}</div>
                   </td>

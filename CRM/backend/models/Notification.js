@@ -31,6 +31,13 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  // Notification family used for filtering/labeling in the UI
+  // (messages | appointments | reminders | reservations).
+  category: {
+    type: String,
+    enum: ['messages', 'appointments', 'reminders', 'reservations'],
+    index: true
+  },
   // "<appointmentId>:<type>" for one-shot WhatsApp messages (confirmation,
   // reminder, cancellation) — guarded by a unique index below.
   dedupeKey: String,
@@ -80,6 +87,7 @@ const notificationSchema = new mongoose.Schema({
 });
 
 notificationSchema.index({ channel: 1, status: 1, scheduledAt: 1 });
+notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ appointment: 1, createdAt: -1 });
 // Guarantees exactly ONE WhatsApp confirmation / reminder (3h) / cancellation
 // per appointment (duplicate protection at DB level, not only in application code).

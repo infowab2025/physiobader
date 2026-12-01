@@ -98,6 +98,22 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     default: null
+  },
+  // Per-user notification settings (see services/notificationDispatcher.js).
+  // Missing/undefined values are treated as "enabled" by the dispatcher, so
+  // existing accounts keep receiving notifications until they opt out.
+  notificationPreferences: {
+    inApp: { type: Boolean, default: true },
+    push: { type: Boolean, default: true },
+    email: { type: Boolean, default: true },
+    whatsapp: { type: Boolean, default: true },
+    categories: {
+      messages: { type: Boolean, default: true },
+      appointments: { type: Boolean, default: true },
+      reminders: { type: Boolean, default: true },
+      reservations: { type: Boolean, default: true }
+    },
+    updatedAt: { type: Date }
   }
 }, {
   timestamps: true

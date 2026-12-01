@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MessageSquare, Search, Send, Users, Loader2, AlertCircle } from 'lucide-react';
+import { MessageSquare, Send, Users, Loader2, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import DeviceRegistrationCard from './DeviceRegistrationCard';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface UserSummary {
   _id: string;
@@ -42,7 +44,8 @@ const ConversationList: React.FC<{
   selectedId?: string;
   onSelect: (conversation: ConversationSummary) => void;
   loading: boolean;
-}> = ({ conversations, selectedId, onSelect, loading }) => {
+  searchActive?: boolean;
+}> = ({ conversations, selectedId, onSelect, loading, searchActive = false }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full text-secondary-500">
@@ -55,8 +58,14 @@ const ConversationList: React.FC<{
     return (
       <div className="flex flex-col items-center justify-center text-center mt-12 text-secondary-500">
         <MessageSquare className="w-10 h-10 mb-3" />
-        <p className="font-medium">Aucune conversation</p>
-        <p className="text-sm">Sélectionnez un patient pour démarrer un échange.</p>
+        <p className="font-medium">
+          {searchActive ? 'Aucune conversation trouvée' : 'Aucune conversation'}
+        </p>
+        <p className="text-sm">
+          {searchActive
+            ? 'Essayez un autre nom ou sujet de conversation.'
+            : 'Sélectionnez un patient pour démarrer un échange.'}
+        </p>
       </div>
     );
   }
@@ -68,7 +77,7 @@ const ConversationList: React.FC<{
         const name = partner ? `${partner.user.firstName} ${partner.user.lastName}` : 'Conversation';
 
         return (
-          <li key={conversation._id}>
+          <li key={conversation._id} data-search-id={conversation._id}>
             <button
               type="button"
               onClick={() => onSelect(conversation)}
@@ -201,6 +210,29 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
     });
   }, [conversations, searchTerm]);
 
+  const conversationSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredConversations.slice(0, 8).map((conversation) => ({
+      id: conversation._id,
+      label:
+        conversation.subject ||
+        conversation.participants
+          .map((participant) => `${participant.user.firstName} ${participant.user.lastName}`)
+          .join(', '),
+      description: conversation.lastMessage || undefined,
+      meta: conversation.unread ? 'Non lu' : undefined
+    }));
+  }, [filteredConversations, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const conversation = conversations.find((entry) => entry._id === suggestion.id);
+    if (conversation) {
+      handleSelectConversation(conversation);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
   const handleSelectConversation = (conversation: ConversationSummary) => {
     setSelectedConversation(conversation);
     fetchMessages(conversation._id);
@@ -295,13 +327,15 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
           <p className="text-secondary-600 text-sm">{pageSubtitle}</p>
         </div>
         <div className="flex items-center space-x-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-secondary-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              className="border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm"
-              placeholder="Rechercher une conversation"
+          <div className="relative min-w-[260px]">
+            <SearchInput
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={setSearchTerm}
+              suggestions={conversationSuggestions}
+              onSelect={handleSelectSuggestion}
+              placeholder="Rechercher une conversation"
+              ariaLabel="Rechercher une conversation"
+              inputClassName="text-sm"
             />
           </div>
         </div>
@@ -328,6 +362,7 @@ export const MessagingCenter: React.FC<MessagingCenterProps> = ({ context }) => 
               selectedId={selectedConversation?._id}
               onSelect={handleSelectConversation}
               loading={loadingConversations}
+              searchActive={Boolean(searchTerm.trim())}
             />
           </div>
         </aside>

@@ -6,12 +6,13 @@ import {
   FolderPlus,
   Info,
   RefreshCcw,
-  Search,
   Trash2,
   UploadCloud
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface PatientSummary {
   _id: string;
@@ -131,6 +132,21 @@ export const OrdonnanceRequests: React.FC = () => {
       doc.fileName.toLowerCase().includes(normalizedSearch)
     ));
   }, [documents, search]);
+
+  const documentSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!search.trim()) return [];
+    return filteredDocuments.slice(0, 8).map((doc) => ({
+      id: doc._id,
+      label: doc.title || doc.fileName,
+      description: doc.description || doc.fileName,
+      meta: categoryLabel(doc.category)
+    }));
+  }, [filteredDocuments, search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearch(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
 
   const selectedPatient = patients.find((patient) => patient._id === selectedPatientId);
   const patientName = selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : 'Aucun patient sélectionné';
@@ -289,16 +305,14 @@ export const OrdonnanceRequests: React.FC = () => {
               </div>
               <div className="md:col-span-2">
                 <label className="text-sm font-medium text-secondary-700 mb-1 block">Recherche</label>
-                <div className="relative">
-                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={search}
-                    placeholder="Nom du document, description..."
-                    onChange={(event) => setSearch(event.target.value)}
-                    className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg"
-                  />
-                </div>
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  suggestions={documentSuggestions}
+                  onSelect={handleSelectSuggestion}
+                  placeholder="Nom du document, description..."
+                  ariaLabel="Rechercher un document"
+                />
               </div>
             </div>
           </div>
@@ -326,7 +340,12 @@ export const OrdonnanceRequests: React.FC = () => {
                 <p className="font-semibold text-secondary-900">Documents disponibles</p>
                 <p className="text-xs text-secondary-500">Téléchargez ou supprimez les fichiers associés à {selectedPatient ? patientName : 'vos patients'}.</p>
               </div>
-              <FileText className="w-5 h-5 text-secondary-500" />
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-secondary-500">
+                  {filteredDocuments.length} / {documents.length} document(s)
+                </span>
+                <FileText className="w-5 h-5 text-secondary-500" />
+              </div>
             </div>
 
             {loadingDocuments ? (
@@ -334,11 +353,15 @@ export const OrdonnanceRequests: React.FC = () => {
             ) : !selectedPatientId ? (
               <div className="p-6 text-center text-secondary-500">Sélectionnez un patient pour afficher ses documents.</div>
             ) : filteredDocuments.length === 0 ? (
-              <div className="p-6 text-center text-secondary-500">Aucun document pour le moment.</div>
+              <div className="p-6 text-center text-secondary-500">
+                {documents.length === 0
+                  ? 'Aucun document pour le moment.'
+                  : 'Aucun document ne correspond à votre recherche.'}
+              </div>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {filteredDocuments.map((document) => (
-                  <li key={document._id} className="px-4 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <li key={document._id} data-search-id={document._id} className="px-4 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-secondary-50 flex items-center justify-center">

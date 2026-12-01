@@ -7,7 +7,6 @@ import {
   Activity,
   CheckCircle,
   AlertCircle,
-  Search,
   Filter,
   Eye,
   Phone,
@@ -15,6 +14,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
 
 interface KineTrackingRow {
   id: string;
@@ -114,6 +115,26 @@ export const KineTracking: React.FC = () => {
     });
   }, [rows, searchTerm, statusFilter]);
 
+  const kineSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredKines.slice(0, 8).map((kine) => ({
+      id: kine.id,
+      label: kine.name,
+      description: kine.email || undefined,
+      meta:
+        kine.status === 'active'
+          ? 'Actif'
+          : kine.status === 'busy'
+            ? 'Occupé'
+            : 'Hors service'
+    }));
+  }, [filteredKines, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -167,13 +188,13 @@ export const KineTracking: React.FC = () => {
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-              <input
-                type="text"
-                placeholder="Rechercher un kinésithérapeute..."
+              <SearchInput
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                onChange={setSearchTerm}
+                suggestions={kineSuggestions}
+                onSelect={handleSelectSuggestion}
+                placeholder="Rechercher un kinésithérapeute..."
+                ariaLabel="Rechercher un kinésithérapeute"
               />
             </div>
           </div>
@@ -200,7 +221,7 @@ export const KineTracking: React.FC = () => {
           <div className="col-span-full text-center py-12 text-secondary-500">Aucun kiné trouvé.</div>
         ) : (
           filteredKines.map((kine) => (
-            <div key={kine.id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+            <div key={kine.id} data-search-id={kine.id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center space-x-3">
                   <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">

@@ -1,18 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Package, 
   Plus, 
   Edit, 
   Trash2, 
-  Search,
-  AlertTriangle,
+  Download,
   CheckCircle,
-  Image,
-  Calendar,
   Wrench
 } from 'lucide-react';
 import { ApiResponse, useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 interface Equipment {
   _id: string;
@@ -44,16 +44,33 @@ export const EquipmentManagement: React.FC = () => {
     notes: ''
   });
 
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'disponible': return 'bg-green-100 text-green-800';
+      case 'en utilisation': return 'bg-blue-100 text-blue-800';
+      case 'en maintenance': return 'bg-yellow-100 text-yellow-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'disponible': return 'Disponible';
+      case 'en utilisation': return 'En utilisation';
+      case 'en maintenance': return 'En maintenance';
+      default: return status;
+    }
+  };
+
   useEffect(() => {
     fetchEquipment();
-  }, [searchTerm, statusFilter]);
+  }, [statusFilter]);
 
   const fetchEquipment = async () => {
     try {
       setLoading(true);
       const response = await apiClient.get<ApiResponse<Equipment[]>>('equipment', {
         params: {
-          name: searchTerm || undefined,
           status: statusFilter || undefined
         }
       });
@@ -69,10 +86,54 @@ export const EquipmentManagement: React.FC = () => {
     }
   };
 
-  const handleFilter = () => {
-    // This function will be called by a dedicated filter button
-    fetchEquipment();
-  }
+  const filteredEquipment = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return equipment;
+    return equipment.filter((item) =>
+      `${item.name} ${item.description || ''} ${item.notes || ''}`.toLowerCase().includes(term)
+    );
+  }, [equipment, searchTerm]);
+
+  const equipmentSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredEquipment.slice(0, 8).map((item) => ({
+      id: item._id,
+      label: item.name,
+      description: item.description || undefined,
+      meta: getStatusLabel(item.status)
+    }));
+  }, [filteredEquipment, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const item = equipment.find((entry) => entry._id === suggestion.id);
+    if (item) {
+      setEditingEquipment(item);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportEquipmentCsv = () => {
+    downloadCsv<Equipment>(csvFilename('equipements'), [
+      { header: 'Nom', accessor: (item) => item.name },
+      { header: 'Description', accessor: (item) => item.description || '' },
+      { header: 'Quantité', accessor: (item) => item.quantity },
+      { header: 'Statut', accessor: (item) => getStatusLabel(item.status) },
+      {
+        header: "Date d'achat",
+        accessor: (item) =>
+          item.purchaseDate ? new Date(item.purchaseDate).toLocaleDateString('fr-FR') : ''
+      },
+      { header: 'Notes', accessor: (item) => item.notes || '' },
+      {
+        header: 'Créé le',
+        accessor: (item) =>
+          item.createdAt ? new Date(item.createdAt).toLocaleDateString('fr-FR') : ''
+      }
+    ], filteredEquipment);
+
+    toast.success(`${filteredEquipment.length} équipement(s) exporté(s)`);
+  };
 
   const handleCreateEquipment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,7 +142,7 @@ export const EquipmentManagement: React.FC = () => {
       if (response.data.success) {
         toast.success('Équipement créé avec succès');
         setShowCreateModal(false);
-        setNewEquipment({ name: '', quantity: 1, status: 'disponible', description: '', notes: '' });
+        setNewEquipment({ name: '', quantity: 1, status: 'disponible', description: '', purchaseDate: '', notes: '' });
         fetchEquipment();
       } else {
         toast.error(response.data.error || 'Erreur lors de la création');
@@ -125,24 +186,6 @@ export const EquipmentManagement: React.FC = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'disponible': return 'bg-green-100 text-green-800';
-      case 'en utilisation': return 'bg-blue-100 text-blue-800';
-      case 'en maintenance': return 'bg-yellow-100 text-yellow-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'disponible': return 'Disponible';
-      case 'en utilisation': return 'En utilisation';
-      case 'en maintenance': return 'En maintenance';
-      default: return status;
-    }
-  };
-
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'disponible': return <CheckCircle className="w-4 h-4 text-green-500" />;
@@ -156,26 +199,35 @@ export const EquipmentManagement: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">Gestion des Équipements</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouvel équipement</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportEquipmentCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvel équipement</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Rechercher un équipement..."
+            <SearchInput
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onChange={setSearchTerm}
+              suggestions={equipmentSuggestions}
+              onSelect={handleSelectSuggestion}
+              placeholder="Rechercher un équipement..."
+              ariaLabel="Rechercher un équipement"
             />
           </div>
           
@@ -205,13 +257,13 @@ export const EquipmentManagement: React.FC = () => {
           <div className="col-span-full text-center py-8 text-gray-500">
             Chargement...
           </div>
-        ) : equipment.length === 0 ? (
+        ) : filteredEquipment.length === 0 ? (
           <div className="col-span-full text-center py-8 text-gray-500">
             Aucun équipement trouvé
           </div>
         ) : (
-          equipment.map((item) => (
-            <div key={item._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow flex flex-col">
+          filteredEquipment.map((item) => (
+            <div key={item._id} data-search-id={item._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow flex flex-col">
               <div className="flex-grow">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center space-x-3">

@@ -38,6 +38,15 @@ interface RegisterData {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+export interface ApiResponse<T = unknown> {
+  success?: boolean;
+  data: T;
+  count?: number;
+  total?: number;
+  error?: string;
+  message?: string;
+}
+
 const normalizeUser = (rawUser: Partial<User> & Record<string, any>): User => {
   if (!rawUser) {
     throw new Error('Invalid user payload received');

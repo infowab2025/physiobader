@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, FileText, Filter, Info, Search } from 'lucide-react';
+import { Download, FileText, Filter, Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../../components/Common/SearchInput';
 
 const DOCUMENT_CATEGORIES = [
   { value: '', label: 'Toutes les catégories' },
@@ -76,6 +78,21 @@ export const PatientDocumentsPage: React.FC = () => {
     ));
   }, [documents, search]);
 
+  const documentSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!search.trim()) return [];
+    return filteredDocuments.slice(0, 8).map((doc) => ({
+      id: doc._id,
+      label: doc.title || doc.fileName,
+      description: doc.description || doc.fileName,
+      meta: labelFromCategory(doc.category)
+    }));
+  }, [filteredDocuments, search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearch(suggestion.label);
+    focusSearchTarget(suggestion.id);
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -101,16 +118,14 @@ export const PatientDocumentsPage: React.FC = () => {
         </div>
         <div className="md:col-span-2">
           <label className="text-sm font-medium text-secondary-700 mb-1 block">Recherche</label>
-          <div className="relative">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nom du document, commentaire, type..."
-              className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            suggestions={documentSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Nom du document, commentaire, type..."
+            ariaLabel="Rechercher un document"
+          />
         </div>
       </div>
 
@@ -126,11 +141,15 @@ export const PatientDocumentsPage: React.FC = () => {
         {loading ? (
           <div className="p-6 text-center text-secondary-500">Chargement de vos documents...</div>
         ) : filteredDocuments.length === 0 ? (
-          <div className="p-6 text-center text-secondary-500">Aucun document ne correspond à votre recherche.</div>
+          <div className="p-6 text-center text-secondary-500">
+            {documents.length === 0
+              ? 'Aucun document disponible.'
+              : 'Aucun document ne correspond à votre recherche.'}
+          </div>
         ) : (
           <ul className="divide-y divide-gray-100">
             {filteredDocuments.map((document) => (
-              <li key={document._id} className="px-4 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <li key={document._id} data-search-id={document._id} className="px-4 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="font-semibold text-secondary-900">{document.title || document.fileName}</p>
                   <p className="text-sm text-secondary-500">{labelFromCategory(document.category)} • {document.uploadDate ? new Date(document.uploadDate).toLocaleDateString('fr-FR') : ''}</p>

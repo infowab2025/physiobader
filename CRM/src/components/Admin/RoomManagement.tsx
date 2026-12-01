@@ -4,15 +4,15 @@ import {
   Plus, 
   Edit, 
   Trash2, 
-  Search,
-  Users,
-  Settings,
-  Clock,
+  Download,
   CheckCircle,
   XCircle
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { csvFilename, downloadCsv } from '../../utils/csv';
 
 interface Room {
   _id: string;
@@ -189,10 +189,6 @@ export const RoomManagement: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    fetchRooms();
-  }, [searchTerm]);
-
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -255,29 +251,81 @@ export const RoomManagement: React.FC = () => {
     );
   }, [rooms, searchTerm]);
 
+  const roomSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!searchTerm.trim()) return [];
+    return filteredRooms.slice(0, 8).map((room) => ({
+      id: room._id,
+      label: room.name,
+      description: `Salle ${room.number}`,
+      meta: `${room.capacity} place(s)`
+    }));
+  }, [filteredRooms, searchTerm]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    const room = rooms.find((item) => item._id === suggestion.id);
+    if (room) {
+      openEditModal(room);
+    }
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportRoomsCsv = () => {
+    downloadCsv<Room>(csvFilename('salles'), [
+      { header: 'Nom', accessor: (room) => room.name },
+      { header: 'Numéro', accessor: (room) => room.number },
+      { header: 'Capacité', accessor: (room) => room.capacity },
+      { header: 'Équipements', accessor: (room) => (room.equipment || []).join(' | ') },
+      { header: 'Spécialisations', accessor: (room) => (room.specializations || []).join(' | ') },
+      {
+        header: 'Kinés assignés',
+        accessor: (room) =>
+          (room.assignedKines || [])
+            .map((kine) => `${kine.firstName} ${kine.lastName}`)
+            .join(' | ')
+      },
+      { header: 'Statut', accessor: (room) => (room.isActive ? 'Active' : 'Inactive') },
+      {
+        header: 'Créée le',
+        accessor: (room) => new Date(room.createdAt).toLocaleDateString('fr-FR')
+      }
+    ], filteredRooms);
+
+    toast.success(`${filteredRooms.length} salle(s) exportée(s)`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">Gestion des Salles</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouvelle salle</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportRoomsCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvelle salle</span>
+          </button>
+        </div>
       </div>
 
       {/* Search */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            placeholder="Rechercher une salle..."
+          <SearchInput
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            onChange={setSearchTerm}
+            suggestions={roomSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher une salle..."
+            ariaLabel="Rechercher une salle"
           />
         </div>
       </div>
@@ -288,13 +336,13 @@ export const RoomManagement: React.FC = () => {
           <div className="col-span-full text-center py-8 text-gray-500">
             Chargement...
           </div>
-        ) : rooms.length === 0 ? (
+        ) : filteredRooms.length === 0 ? (
           <div className="col-span-full text-center py-8 text-gray-500">
             Aucune salle trouvée
           </div>
         ) : (
-          rooms.map((room) => (
-            <div key={room._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
+          filteredRooms.map((room) => (
+            <div key={room._id} data-search-id={room._id} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center space-x-3">
                   <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">

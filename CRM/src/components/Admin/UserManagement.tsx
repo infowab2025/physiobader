@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Users, 
   Plus, 
-  Search, 
+  Download, 
   Edit, 
   Trash2, 
   UserCheck, 
@@ -14,6 +14,11 @@ import {
 import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { normalizePhoneForApi } from '../../utils/phone';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { Pagination, SortableTh } from '../Common/TableControls';
+import { csvFilename, downloadCsv } from '../../utils/csv';
+import { SortState, toggleSort } from '../../utils/table';
 
 interface User {
   _id: string;
@@ -36,8 +41,10 @@ interface UserManagementProps {
 export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilter = '' }) => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>(initialRoleFilter);
+  const [sort, setSort] = useState<SortState | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,28 +62,114 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
     rppsNumber: ''
   });
 
+  const getRoleColor = (role: string) => {
+    switch (role) {
+      case 'admin': return 'bg-red-100 text-red-800';
+      case 'kine': return 'bg-blue-100 text-blue-800';
+      case 'patient': return 'bg-green-100 text-green-800';
+      case 'doctor': return 'bg-purple-100 text-purple-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getRoleLabel = (role: string) => {
+    switch (role) {
+      case 'admin': return 'Administrateur';
+      case 'kine': return 'Kinésithérapeute';
+      case 'patient': return 'Patient';
+      case 'doctor': return 'Médecin';
+      default: return role;
+    }
+  };
+
   useEffect(() => {
     fetchUsers();
-  }, [currentPage, searchTerm, roleFilter]);
+  }, [currentPage, searchTerm, roleFilter, sort]);
+
+  const buildUserParams = (limit: number) => {
+    const params = new URLSearchParams({
+      page: currentPage.toString(),
+      limit: limit.toString()
+    });
+
+    if (searchTerm) params.append('search', searchTerm);
+    if (roleFilter) params.append('role', roleFilter);
+    if (sort) {
+      params.append('sort', sort.key);
+      params.append('order', sort.direction);
+    }
+
+    return params;
+  };
 
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: '10'
-      });
-      
-      if (searchTerm) params.append('search', searchTerm);
-      if (roleFilter) params.append('role', roleFilter);
-
-      const response = await apiClient.get(`users?${params}`);
+      const response = await apiClient.get(`users?${buildUserParams(10)}`);
       setUsers(response.data.users || []);
       setTotalPages(response.data.totalPages || 1);
     } catch (error) {
       toast.error('Erreur lors du chargement des utilisateurs');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const userSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const term = searchInput.trim().toLowerCase();
+    if (!term) return [];
+    return users
+      .filter((user) =>
+        `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(term)
+      )
+      .slice(0, 8)
+      .map((user) => ({
+        id: user._id,
+        label: `${user.firstName} ${user.lastName}`,
+        description: user.email,
+        meta: getRoleLabel(user.role)
+      }));
+  }, [users, searchInput]);
+
+  const handleSort = (key: string) => {
+    setSort((current) => toggleSort(current, key));
+    setCurrentPage(1);
+  };
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setSearchTerm(suggestion.label);
+    setCurrentPage(1);
+    focusSearchTarget(suggestion.id);
+  };
+
+  const exportUsersCsv = async () => {
+    try {
+      const params = new URLSearchParams({ page: '1', limit: '1000' });
+      if (searchTerm) params.append('search', searchTerm);
+      if (roleFilter) params.append('role', roleFilter);
+      if (sort) {
+        params.append('sort', sort.key);
+        params.append('order', sort.direction);
+      }
+      const response = await apiClient.get(`users?${params}`);
+      const rows: User[] = response.data.users || [];
+
+      downloadCsv<User>(csvFilename('utilisateurs'), [
+        { header: 'Nom complet', accessor: (user) => `${user.firstName} ${user.lastName}` },
+        { header: 'Email', accessor: (user) => user.email },
+        { header: 'Téléphone', accessor: (user) => user.phone || '' },
+        { header: 'Rôle', accessor: (user) => getRoleLabel(user.role) },
+        { header: 'Statut', accessor: (user) => (user.isActive ? 'Actif' : 'Inactif') },
+        { header: 'Spécialisation', accessor: (user) => user.specialization || '' },
+        {
+          header: 'Créé le',
+          accessor: (user) => new Date(user.createdAt).toLocaleDateString('fr-FR')
+        }
+      ], rows);
+
+      toast.success(`${rows.length} utilisateur(s) exporté(s)`);
+    } catch {
+      toast.error("Erreur lors de l'export CSV");
     }
   };
 
@@ -140,61 +233,55 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
     }
   };
 
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case 'admin': return 'bg-red-100 text-red-800';
-      case 'kine': return 'bg-blue-100 text-blue-800';
-      case 'patient': return 'bg-green-100 text-green-800';
-      case 'doctor': return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getRoleLabel = (role: string) => {
-    switch (role) {
-      case 'admin': return 'Administrateur';
-      case 'kine': return 'Kinésithérapeute';
-      case 'patient': return 'Patient';
-      case 'doctor': return 'Médecin';
-      default: return role;
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-secondary-900">
           {initialRoleFilter ? `Gestion des ${getRoleLabel(initialRoleFilter)}s` : 'Gestion des Utilisateurs'}
         </h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouvel utilisateur</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={exportUsersCsv}
+            className="flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exporter CSV</span>
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center space-x-2 bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvel utilisateur</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Rechercher par nom ou email..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
+          <SearchInput
+            value={searchInput}
+            onChange={setSearchInput}
+            onDebouncedChange={(value) => {
+              setSearchTerm(value);
+              setCurrentPage(1);
+            }}
+            suggestions={userSuggestions}
+            onSelect={handleSelectSuggestion}
+            placeholder="Rechercher par nom ou email..."
+            ariaLabel="Rechercher un utilisateur"
+          />
           
           {!initialRoleFilter && (
             <div className="relative">
               <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <select
                 value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
+                onChange={(e) => {
+                  setRoleFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
                 <option value="">Tous les rôles</option>
@@ -221,21 +308,35 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Utilisateur
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Rôle
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Contact
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Statut
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
+                <SortableTh
+                  label="Utilisateur"
+                  sortKey="lastName"
+                  active={sort?.key === 'lastName'}
+                  direction={sort?.direction}
+                  onSort={handleSort}
+                />
+                <SortableTh
+                  label="Rôle"
+                  sortKey="role"
+                  active={sort?.key === 'role'}
+                  direction={sort?.direction}
+                  onSort={handleSort}
+                />
+                <SortableTh
+                  label="Contact"
+                  sortKey="email"
+                  active={sort?.key === 'email'}
+                  direction={sort?.direction}
+                  onSort={handleSort}
+                />
+                <SortableTh
+                  label="Statut"
+                  sortKey="isActive"
+                  active={sort?.key === 'isActive'}
+                  direction={sort?.direction}
+                  onSort={handleSort}
+                />
+                <SortableTh label="Actions" />
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -253,7 +354,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
                 </tr>
               ) : (
                 users.map((user) => (
-                  <tr key={user._id} className="hover:bg-gray-50">
+                  <tr key={user._id} data-search-id={user._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center">
@@ -323,51 +424,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <button
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                disabled={currentPage === 1}
-                className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                Précédent
-              </button>
-              <button
-                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                disabled={currentPage === totalPages}
-                className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                Suivant
-              </button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-gray-700">
-                  Page <span className="font-medium">{currentPage}</span> sur{' '}
-                  <span className="font-medium">{totalPages}</span>
-                </p>
-              </div>
-              <div>
-                <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                        page === currentPage
-                          ? 'z-10 bg-primary-50 border-primary-500 text-primary-600'
-                          : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-            </div>
-          </div>
-        )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {/* Create User Modal */}

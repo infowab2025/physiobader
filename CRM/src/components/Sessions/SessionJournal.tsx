@@ -7,7 +7,6 @@ import {
   DollarSign,
   Download,
   Filter,
-  Search,
   Star,
   CheckCircle,
   XCircle,
@@ -18,6 +17,11 @@ import { apiClient } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 
 import { useAppointment } from '../../contexts/AppointmentContext';
+import { focusSearchTarget } from '../../utils/searchFocus';
+import { SearchInput, SearchSuggestion } from '../Common/SearchInput';
+import { SortableTh } from '../Common/TableControls';
+import { csvFilename, downloadCsv } from '../../utils/csv';
+import { SortState, sortRows, toggleSort } from '../../utils/table';
 
 interface SessionEntry {
   _id: string;
@@ -96,6 +100,8 @@ export const SessionJournal: React.FC = () => {
     date: ''
   });
 
+  const [sessionSort, setSessionSort] = useState<SortState>({ key: 'date', direction: 'desc' });
+
   const [kines, setKines] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -153,16 +159,44 @@ export const SessionJournal: React.FC = () => {
     });
   }, [sessions, viewFilters]);
 
-  const searchSuggestions = useMemo(() => {
-    const entries: string[] = [];
-    patients.forEach((patient) => {
-      entries.push(`${patient.firstName} ${patient.lastName}`.trim());
+  const sortedSessions = useMemo(() => {
+    const attendanceLabels: Record<string, string> = {
+      present: 'Présent',
+      absent: 'Absent',
+      late: 'En retard'
+    };
+    return sortRows(visibleSessions, sessionSort, {
+      date: (session: SessionEntry) => `${session.date} ${session.startTime}`,
+      patient: (session: SessionEntry) =>
+        `${session.patient.firstName} ${session.patient.lastName}`,
+      kine: (session: SessionEntry) => `${session.kine.firstName} ${session.kine.lastName}`,
+      service: (session: SessionEntry) => session.service.name,
+      attendance: (session: SessionEntry) =>
+        attendanceLabels[session.attendance] || session.attendance,
+      payment: (session: SessionEntry) => session.appointment.finalAmount,
+      satisfaction: (session: SessionEntry) => session.patientSatisfaction || 0,
+      notes: (session: SessionEntry) => session.notes || ''
     });
-    kines.forEach((kine) => {
-      entries.push(`${kine.firstName} ${kine.lastName}`.trim());
-    });
-    return Array.from(new Set(entries.filter(Boolean))).slice(0, 10);
-  }, [patients, kines]);
+  }, [visibleSessions, sessionSort]);
+
+  const handleSessionSort = (key: string) => {
+    setSessionSort((current) => toggleSort(current, key));
+  };
+
+  const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!viewFilters.search.trim()) return [];
+    return visibleSessions.slice(0, 8).map((session) => ({
+      id: session._id,
+      label: `${session.patient.firstName} ${session.patient.lastName}`.trim(),
+      description: session.service.name,
+      meta: new Date(session.date).toLocaleDateString('fr-FR')
+    }));
+  }, [visibleSessions, viewFilters.search]);
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    setViewFilters((prev) => ({ ...prev, search: suggestion.label }));
+    focusSearchTarget(suggestion.id);
+  };
 
   const fetchKines = async () => {
     try {
@@ -212,49 +246,32 @@ export const SessionJournal: React.FC = () => {
   };
 
   const exportJournal = () => {
-    const csvContent = [
-      [
-        'Date',
-        'Heure début',
-        'Heure fin',
-        'Patient',
-        'Kinésithérapeute',
-        'Service',
-        'Présence',
-        'Prix',
-        'Montant final',
-        'Payé',
-        'Méthode paiement',
-        'Commission kiné',
-        'Satisfaction',
-        'Notes traitement',
-        'Notes générales'
-      ],
-      ...visibleSessions.map(session => [
-        new Date(session.date).toLocaleDateString('fr-FR'),
-        session.startTime,
-        session.endTime || '',
-        `${session.patient.firstName} ${session.patient.lastName}`,
-        `${session.kine.firstName} ${session.kine.lastName}`,
-        session.service.name,
-        getAttendanceLabel(session.attendance),
-        session.service.price,
-        session.appointment.finalAmount,
-        session.appointment.isPaid ? 'Oui' : 'Non',
-        session.appointment.paymentMethod || '',
-        session.kineCommission,
-        session.patientSatisfaction || '',
-        session.treatmentNotes || '',
-        session.notes || ''
-      ])
-    ].map(row => row.join(',')).join('\n');
-    
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `journal-seances-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
+    downloadCsv<SessionEntry>(csvFilename('journal-seances'), [
+      {
+        header: 'Date',
+        accessor: (session) => new Date(session.date).toLocaleDateString('fr-FR')
+      },
+      { header: 'Heure début', accessor: (session) => session.startTime },
+      { header: 'Heure fin', accessor: (session) => session.endTime || '' },
+      {
+        header: 'Patient',
+        accessor: (session) => `${session.patient.firstName} ${session.patient.lastName}`
+      },
+      {
+        header: 'Kinésithérapeute',
+        accessor: (session) => `${session.kine.firstName} ${session.kine.lastName}`
+      },
+      { header: 'Service', accessor: (session) => session.service.name },
+      { header: 'Présence', accessor: (session) => getAttendanceLabel(session.attendance) },
+      { header: 'Prix', accessor: (session) => session.service.price },
+      { header: 'Montant final', accessor: (session) => session.appointment.finalAmount },
+      { header: 'Payé', accessor: (session) => (session.appointment.isPaid ? 'Oui' : 'Non') },
+      { header: 'Méthode paiement', accessor: (session) => session.appointment.paymentMethod || '' },
+      { header: 'Commission kiné', accessor: (session) => session.kineCommission },
+      { header: 'Satisfaction', accessor: (session) => session.patientSatisfaction || '' },
+      { header: 'Notes traitement', accessor: (session) => session.treatmentNotes || '' },
+      { header: 'Notes générales', accessor: (session) => session.notes || '' }
+    ], sortedSessions);
   };
 
   const getAttendanceLabel = (attendance: string) => {
@@ -333,21 +350,15 @@ export const SessionJournal: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-secondary-500">Recherche patient / kiné</label>
-            <div className="relative mt-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Nom ou prénom"
+            <div className="mt-1">
+              <SearchInput
                 value={viewFilters.search}
-                onChange={(e) => setViewFilters({ ...viewFilters, search: e.target.value })}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                list="session-journal-search"
+                onChange={(value) => setViewFilters({ ...viewFilters, search: value })}
+                suggestions={searchSuggestions}
+                onSelect={handleSelectSuggestion}
+                placeholder="Nom ou prénom"
+                ariaLabel="Rechercher une séance"
               />
-              <datalist id="session-journal-search">
-                {searchSuggestions.map((suggestion) => (
-                  <option key={suggestion} value={suggestion} />
-                ))}
-              </datalist>
             </div>
           </div>
           <div>
@@ -444,30 +455,14 @@ export const SessionJournal: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date & Heure
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Patient
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Kinésithérapeute
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Service
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Présence
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Paiement
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Satisfaction
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Notes
-                </th>
+                <SortableTh label="Date & Heure" sortKey="date" active={sessionSort.key === 'date'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Patient" sortKey="patient" active={sessionSort.key === 'patient'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Kinésithérapeute" sortKey="kine" active={sessionSort.key === 'kine'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Service" sortKey="service" active={sessionSort.key === 'service'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Présence" sortKey="attendance" active={sessionSort.key === 'attendance'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Paiement" sortKey="payment" active={sessionSort.key === 'payment'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Satisfaction" sortKey="satisfaction" active={sessionSort.key === 'satisfaction'} direction={sessionSort.direction} onSort={handleSessionSort} />
+                <SortableTh label="Notes" sortKey="notes" active={sessionSort.key === 'notes'} direction={sessionSort.direction} onSort={handleSessionSort} />
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -477,15 +472,15 @@ export const SessionJournal: React.FC = () => {
                     Chargement...
                   </td>
                 </tr>
-              ) : visibleSessions.length === 0 ? (
+              ) : sortedSessions.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
-                    Aucune séance trouvée
+                    {sessions.length === 0 ? 'Aucune séance trouvée' : 'Aucune séance ne correspond à votre recherche'}
                   </td>
                 </tr>
               ) : (
-                visibleSessions.map((session) => (
-                  <tr key={session._id} className="hover:bg-gray-50">
+                sortedSessions.map((session) => (
+                  <tr key={session._id} data-search-id={session._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <Calendar className="w-4 h-4 text-gray-400 mr-2" />
