@@ -1,8 +1,8 @@
 {
-  "project": "physioPer",
+  "project": "physioper",
   "platform": "ios",
   "github": {
-    "owner": "equipedevneuro",
+    "owner": "infowab2025",
     "repo": "physiobader"
   },
   "provider": "github",
