@@ -65,7 +65,7 @@ const resolveDefaultApiUrl = () => {
       if (typeof window !== 'undefined') {
         return `${window.location.origin}${configuredUrl}`;
       }
-      return `http://localhost:9000${configuredUrl}`;
+      return `http://154.146.250.249:9000${configuredUrl}`;
     }
 
     return configuredUrl;
@@ -76,7 +76,7 @@ const resolveDefaultApiUrl = () => {
   }
 
   // Fallback to the local API used during development
-  return 'http://localhost:9000/api';
+  return 'http://154.146.250.249:9000/api';
 };
 
 const API_URL = resolveDefaultApiUrl();

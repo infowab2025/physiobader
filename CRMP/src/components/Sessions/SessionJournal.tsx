@@ -507,7 +507,7 @@ export const SessionJournal: React.FC = () => {
                             {session.patient.firstName} {session.patient.lastName}
                           </div>
                           <div className="text-xs text-gray-500">
-                            {session.patient.email}
+                            {session?.patient?.email || ''}
                           </div>
                         </div>
                       </div>

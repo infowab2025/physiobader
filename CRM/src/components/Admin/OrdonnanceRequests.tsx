@@ -326,7 +326,7 @@ export const OrdonnanceRequests: React.FC = () => {
             </div>
             {selectedPatient ? (
               <p className="text-xs">
-                {selectedPatient.email || 'Email indisponible'}
+                {selectedPatient?.email || 'Email indisponible'}
                 {selectedPatient.phone ? ` • ${selectedPatient.phone}` : ''}
               </p>
             ) : (

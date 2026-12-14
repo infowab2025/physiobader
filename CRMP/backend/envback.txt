@@ -37,16 +37,16 @@ DEFAULT_COUNTRY_CODE=+212
 
 # OpenWA WhatsApp Gateway (backend uniquement - jamais exposé au frontend)
 OPENWA_API_URL=http://154.146.250.249:3300
-OPENWA_SESSION_ID=45b1fdf1-2a29-4a18-939d-653ac154c1ba
-OPENWA_API_KEY=
+OPENWA_SESSION_ID=484368c4-cdfc-42df-b06d-2fcc21f5b8cf
+OPENWA_API_KEY=owa_k1_0f15ecf32025edbaf3bbb5752f5f5295b1c517f1bb25af3eddb83c1a6e4c5d8c
 
 # Interrupteur global d'envoi WhatsApp (true/false)
 # true  -> confirmations + rappels + annulations envoyés automatiquement
 # false -> aucun message WhatsApp n'est envoyé (aucune notification créée)
 WHATSAPP_ENABLED=true
 
-# Rappel WhatsApp automatique avant le rendez-vous (180 = 3 heures)
-WHATSAPP_REMINDER_LEAD_MINUTES=180
+# Rappel WhatsApp automatique avant le rendez-vous (60 = 1 heure)
+WHATSAPP_REMINDER_LEAD_MINUTES=60
 
 # Rappel WhatsApp du matin (le jour même du rendez-vous, à 07:00 heure locale)
 # - programmé automatiquement à la création ET à la mise à jour du rendez-vous

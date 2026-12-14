@@ -243,8 +243,8 @@ const sendWhatsAppMessage = async ({ to, body }) => {
   }
 };
 
-// Délai avant le rendez-vous pour le rappel WhatsApp (180 = 3 heures).
-const DEFAULT_REMINDER_LEAD_MINUTES = 180;
+// Délai avant le rendez-vous pour le rappel WhatsApp (60 = 1 heure).
+const DEFAULT_REMINDER_LEAD_MINUTES = 60;
 
 const getReminderLeadMinutes = () => {
   const raw = Number.parseInt(process.env.WHATSAPP_REMINDER_LEAD_MINUTES || '', 10);

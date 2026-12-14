@@ -5,6 +5,7 @@ const Service = require('../models/Service');
 const Room = require('../models/Room');
 const Equipment = require('../models/Equipment');
 const KineUnavailability = require('../models/KineUnavailability');
+const Notification = require('../models/Notification');
 
 const { sendAppointmentConfirmation, sendAppointmentCancellation, sendAppointmentModification } = require('../services/openwaService');
 
@@ -51,6 +52,67 @@ const hasValueChanged = (current, incoming) => {
 const hasAppointmentChanged = (appointment, payload) =>
   Object.entries(payload || {}).some(([field, value]) => hasValueChanged(appointment[field], value));
 
+// Only these fields are described by the WhatsApp modification message:
+// announcing a "modification" for a status / room / note change would confuse the patient.
+const hasRelevantChange = (appointment, payload) => {
+  const kine = payload.kine || payload.kineId;
+  const service = payload.service || payload.serviceId;
+  return ['date', 'time'].some((field) => hasValueChanged(appointment[field], payload[field]))
+    || (kine !== undefined && hasValueChanged(appointment.kine, kine))
+    || (service !== undefined && hasValueChanged(appointment.service, service));
+};
+
+// WhatsApp notification types stored by openwaService / whatsappReminderService,
+// mapped to the keys displayed by the UI (confirmation / reminder).
+const SUMMARY_TYPE_MAP = {
+  'appointment:whatsapp-confirmation': 'confirmation',
+  confirmation: 'confirmation',
+  'appointment:whatsapp-reminder': 'reminder',
+  reminder: 'reminder',
+  'appointment:whatsapp-morning-reminder': 'reminder'
+};
+
+const toSummaryEntry = (notification) => ({
+  status: notification.status,
+  sentAt: notification.sentAt,
+  scheduledAt: notification.scheduledAt,
+  lastAttemptAt: notification.lastAttemptAt,
+  messageSid: notification.messageSid,
+  error: notification.error,
+  retries: notification.retries
+});
+
+// Newest WhatsApp notification per family (confirmation / reminder) for a list of appointments.
+const getNotificationSummaryForAppointments = async (appointmentIds) => {
+  if (!appointmentIds || appointmentIds.length === 0) return {};
+
+  const notifications = await Notification.find({ channel: 'whatsapp', appointment: { $in: appointmentIds } })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const summaryMap = {};
+  notifications.forEach((notification) => {
+    const appointmentId = notification.appointment?.toString();
+    const key = SUMMARY_TYPE_MAP[notification.type];
+    if (!appointmentId || !key) return;
+    if (!summaryMap[appointmentId]) summaryMap[appointmentId] = {};
+    if (!summaryMap[appointmentId][key]) {
+      summaryMap[appointmentId][key] = toSummaryEntry(notification);
+    }
+  });
+  return summaryMap;
+};
+
+// The summary is auxiliary data: a failure here must never break the appointment response.
+const loadNotificationSummary = async (appointmentIds) => {
+  try {
+    return await getNotificationSummaryForAppointments(appointmentIds);
+  } catch (error) {
+    console.error('Notification summary error:', error?.message || error);
+    return {};
+  }
+};
+
 // @desc    Get appointments
 // @route   GET /api/appointments
 // @access  Private
@@ -88,9 +150,14 @@ const getAppointments = async (req, res) => {
       .skip((page - 1) * limit);
 
     const total = await Appointment.countDocuments(filter);
+    const summaryMap = await loadNotificationSummary(appointments.map((appointment) => appointment._id));
 
     const serializedAppointments = appointments.map((appointment) => {
-      return appointment.toObject ? appointment.toObject({ virtuals: true }) : appointment;
+      const plain = appointment.toObject ? appointment.toObject({ virtuals: true }) : appointment;
+      return {
+        ...plain,
+        notificationSummary: summaryMap[appointment._id.toString()] || {}
+      };
     });
 
     res.json({
@@ -331,6 +398,9 @@ const updateAppointment = async (req, res) => {
     if (updatedAppointment) {
       const isCancelled = updatedAppointment.status === 'cancelled';
       const isModified = hasAppointmentChanged(appointment, req.body);
+      // A date / time / kiné / service change gets its own notice; status, room,
+      // equipment or note updates stay silent (the confirmation dedupe absorbs them).
+      const isRelevantModification = isModified && hasRelevantChange(appointment, req.body);
 
       // A cancelled appointment gets a cancellation notice instead of a confirmation.
       if (isCancelled) {
@@ -338,7 +408,7 @@ const updateAppointment = async (req, res) => {
         sendAppointmentCancellation(updatedAppointment).catch(err => {
           console.error('❌ WhatsApp notification failed on cancellation:', err?.message || err);
         });
-      } else if (isModified) {
+      } else if (isRelevantModification) {
         // One modification notice per recorded modification (new date / new time).
         console.log('🔔 Attempting to send WhatsApp modification for appointment:', updatedAppointment._id);
         sendAppointmentModification(updatedAppointment, {
@@ -434,84 +504,14 @@ const getAppointmentById = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    res.json(appointment.toObject({ virtuals: true }));
+    const summaryMap = await loadNotificationSummary([appointment._id]);
+    const appointmentData = appointment.toObject({ virtuals: true });
+    appointmentData.notificationSummary = summaryMap[appointment._id.toString()] || {};
+
+    res.json(appointmentData);
   } catch (error) {
 console.error('Get appointment by ID error:', error);
     res.status(500).json({ message: 'Server error' });
-  }
-};
-
-module.exports = {
-  getAppointments,
-  createAppointment,
-  getAppointmentById,
-  updateAppointment,
-  deleteAppointment
-};
-
-const sendAppointmentNotification = async (req, res) => {
-  try {
-    const appointment = await Appointment.findById(req.params.id)
-      .populate('patient', 'firstName lastName email phone')
-      .populate('kine', 'firstName lastName specialization')
-      .populate('service', 'name category price duration')
-      .populate('room', 'name number')
-      .populate('equipment', 'name status');
-
-    if (!appointment) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
-    const userId = req.user._id.toString();
-    const isAdmin = req.user.role === 'admin';
-    const isPatient = appointment.patient && appointment.patient._id?.toString() === userId;
-    const isKine = appointment.kine && appointment.kine._id?.toString() === userId;
-
-    if (!isAdmin && !isPatient && !isKine) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-
-    await queueConfirmationNotification(appointment);
-    const [summary, latestNotification] = await Promise.all([
-      refreshAppointmentSummary(appointment._id),
-      Notification.findOne({
-        channel: 'whatsapp',
-        appointment: appointment._id,
-        type: 'confirmation'
-      }).sort({ createdAt: -1 }).lean()
-    ]);
-
-    if (!latestNotification) {
-      return res.status(202).json({
-        message: 'Notification WhatsApp en cours de traitement',
-        summary
-      });
-    }
-
-    if (latestNotification.status === 'sent') {
-      return res.json({
-        message: 'Notification WhatsApp envoyée avec succès',
-        notification: latestNotification,
-        summary
-      });
-    }
-
-    if (latestNotification.status === 'failed') {
-      return res.status(202).json({
-        message: latestNotification.error || 'Échec de l\'envoi de la notification WhatsApp',
-        notification: latestNotification,
-        summary
-      });
-    }
-
-    return res.status(202).json({
-      message: 'Notification WhatsApp planifiée',
-      notification: latestNotification,
-      summary
-    });
-  } catch (error) {
-    console.error('Manual WhatsApp notification error:', error?.message || error);
-    res.status(500).json({ message: 'Erreur interne lors de l\'envoi de la notification WhatsApp' });
   }
 };
 

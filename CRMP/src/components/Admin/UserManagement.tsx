@@ -265,7 +265,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
                           <div className="text-sm font-medium text-gray-900">
                             {user.firstName} {user.lastName}
                           </div>
-                          <div className="text-sm text-gray-500">{user.email}</div>
+                          <div className="text-sm text-gray-500">{user?.email || ''}</div>
                         </div>
                       </div>
                     </td>
@@ -283,7 +283,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <div className="flex items-center space-x-2">
                         <Mail className="w-4 h-4" />
-                        <span>{user.email}</span>
+                        <span>{user?.email || ''}</span>
                       </div>
                       {user.phone && (
                         <div className="flex items-center space-x-2 mt-1">
@@ -398,7 +398,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
               <input
                 type="email"
                 placeholder="Email"
-                value={newUser.email}
+                value={newUser?.email || ''}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                 required
@@ -510,7 +510,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
               
               <input
                 type="email"
-                value={editingUser.email}
+                value={editingUser?.email || ''}
                 onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
               />

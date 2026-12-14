@@ -214,7 +214,7 @@ export const KineManagement: React.FC = () => {
                 <div className="space-y-2 mb-4">
                   <div className="flex items-center text-sm text-secondary-600">
                     <Mail className="w-4 h-4 mr-2" />
-                    {kine.email}
+                    {kine?.email || ''}
                   </div>
                   {kine.phone && (
                     <div className="flex items-center text-sm text-secondary-600">

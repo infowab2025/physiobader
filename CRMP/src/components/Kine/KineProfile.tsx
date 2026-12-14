@@ -53,7 +53,7 @@ export const KineProfile: React.FC = () => {
 
   const profileDisplay = useMemo(() => ({
     fullName: `${profileForm.firstName || ''} ${profileForm.lastName || ''}`.trim() || 'Kinésithérapeute',
-    email: profileForm.email || user?.email || '—',
+    email: profileForm?.email || user?.email || '—',
     phone: profileForm.phone || '—',
     specialization: profileForm.specialization || 'Spécialité non définie',
     commissionRate: profileForm.commissionRate ? `${profileForm.commissionRate}%` : '—',
@@ -74,7 +74,7 @@ export const KineProfile: React.FC = () => {
       setProfileForm({
         firstName: payload.firstName || '',
         lastName: payload.lastName || '',
-        email: payload.email || '',
+        email: payload?.email || '',
         phone: payload.phone || '',
         specialization: payload.specialization || '',
         commissionRate: payload.commissionRate !== undefined && payload.commissionRate !== null ? String(payload.commissionRate) : '',
@@ -104,7 +104,7 @@ export const KineProfile: React.FC = () => {
     const payload: Record<string, unknown> = {
       firstName: profileForm.firstName.trim(),
       lastName: profileForm.lastName.trim(),
-      email: profileForm.email.trim(),
+      email: profileForm?.email?.trim() || '',
       phone: profileForm.phone.trim(),
       specialization: profileForm.specialization.trim(),
       commissionRate: profileForm.commissionRate ? Number(profileForm.commissionRate) : undefined,
@@ -259,7 +259,7 @@ export const KineProfile: React.FC = () => {
                 <input
                   type="email"
                   className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-400"
-                  value={profileForm.email}
+                  value={profileForm?.email || ''}
                   onChange={(event) => setProfileForm((prev) => ({ ...prev, email: event.target.value }))}
                 />
               </div>

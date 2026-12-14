@@ -327,7 +327,7 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     id: patient?._id || patient?.id || '',
     firstName: patient?.firstName || 'Patient',
     lastName: patient?.lastName || '',
-    email: patient?.email,
+    email: patient?.email || '',
   });
 
   const mapSessionRecord = (record: any): SessionBilanRecord => ({

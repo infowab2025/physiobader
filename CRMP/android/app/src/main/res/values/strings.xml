@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Physiobader CRMP</string>
+    <string name="title_activity_main">Physiobader CRMP</string>
+    <string name="package_name">ma.physiobader.kinecare.crmp</string>
+    <string name="custom_url_scheme">ma.physiobader.kinecare.crmp</string>
+</resources>

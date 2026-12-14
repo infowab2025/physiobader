@@ -199,7 +199,7 @@ export const KinePatientList: React.FC = () => {
     return patients.filter(patient =>
       patient.firstName.toLowerCase().includes(term) ||
       patient.lastName.toLowerCase().includes(term) ||
-      patient.email.toLowerCase().includes(term) ||
+      patient?.email?.toLowerCase().includes(term || '') ||
       `${patient.firstName} ${patient.lastName}`.toLowerCase().includes(term)
     );
   }, [patients, searchTerm]);
@@ -209,7 +209,7 @@ export const KinePatientList: React.FC = () => {
     return filteredPatients.slice(0, 8).map(patient => ({
       id: patient._id,
       label: `${patient.firstName} ${patient.lastName}`,
-      description: patient.email,
+      description: patient?.email || '',
       meta: patient.temporaryAssignment
         ? assignmentStatusLabels[patient.temporaryAssignment.status]
         : undefined
@@ -330,7 +330,7 @@ export const KinePatientList: React.FC = () => {
                                                     )}
                                                     <div className="flex items-center text-sm text-secondary-600">
                                                       <Mail className="w-4 h-4 mr-2" />
-                                                      {patient.email}
+                                                      {patient?.email || ''}
                                                     </div>
                                                     {patient.phone && (
                                                       <div className="flex items-center text-sm text-secondary-600">

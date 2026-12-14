@@ -120,7 +120,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
     if (!term) return [];
     return users
       .filter((user) =>
-        `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(term)
+        `${user.firstName} ${user.lastName} ${user?.email || ''}`.toLowerCase().includes(term)
       )
       .slice(0, 8)
       .map((user) => ({
@@ -366,7 +366,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
                           <div className="text-sm font-medium text-gray-900">
                             {user.firstName} {user.lastName}
                           </div>
-                          <div className="text-sm text-gray-500">{user.email}</div>
+                          <div className="text-sm text-gray-500">{user?.email || ''}</div>
                         </div>
                       </div>
                     </td>
@@ -384,7 +384,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ initialRoleFilte
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <div className="flex items-center space-x-2">
                         <Mail className="w-4 h-4" />
-                        <span>{user.email}</span>
+                        <span>{user?.email || ''}</span>
                       </div>
                       {user.phone && (
                         <div className="flex items-center space-x-2 mt-1">

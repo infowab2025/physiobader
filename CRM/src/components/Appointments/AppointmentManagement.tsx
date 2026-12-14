@@ -327,7 +327,7 @@ export const AppointmentManagement: React.FC = () => {
     return appointments
       .filter((appointment) =>
         `${appointment.patient.firstName} ${appointment.patient.lastName} ${
-          appointment.patient.email
+          appointment?.patient?.email || ''
         } ${appointment.kine.firstName} ${appointment.kine.lastName} ${
           appointment.service.name
         }`.toLowerCase().includes(term)
@@ -358,7 +358,7 @@ export const AppointmentManagement: React.FC = () => {
 
       downloadCsv<Appointment>(csvFilename('rendez-vous'), [
         { header: 'Patient', accessor: (appointment) => `${appointment.patient.firstName} ${appointment.patient.lastName}` },
-        { header: 'Email patient', accessor: (appointment) => appointment.patient.email },
+        { header: 'Email patient', accessor: (appointment) => appointment?.patient?.email || '' },
         { header: 'Kinésithérapeute', accessor: (appointment) => `${appointment.kine.firstName} ${appointment.kine.lastName}` },
         { header: 'Service', accessor: (appointment) => appointment.service.name },
         { header: 'Date', accessor: (appointment) => new Date(appointment.date).toLocaleDateString('fr-FR') },
@@ -506,7 +506,7 @@ export const AppointmentManagement: React.FC = () => {
                             {appointment.patient.firstName} {appointment.patient.lastName}
                           </div>
                           <div className="text-xs text-gray-500">
-                            {appointment.patient.email}
+                            {appointment?.patient?.email || ''}
                           </div>
                         </div>
                       </div>
@@ -839,7 +839,7 @@ export const AppointmentManagement: React.FC = () => {
                     <p className="font-medium">{selectedAppointment.patient.firstName} {selectedAppointment.patient.lastName}</p>
                     <div className="flex items-center text-sm text-gray-600 mt-1">
                       <Mail className="w-4 h-4 mr-1" />
-                      {selectedAppointment.patient.email}
+                      {selectedAppointment?.patient?.email || ''}
                     </div>
                     {selectedAppointment.patient.phone && (
                       <div className="flex items-center text-sm text-gray-600 mt-1">

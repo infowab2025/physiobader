@@ -64,7 +64,7 @@ const resolveRecipient = (appointment) => {
   return { error: `Numéro de téléphone du patient invalide (${raw})` };
 };
 
-// Les rappels (classique 3 h avant et rappel du matin 07:00) partagent la même
+// Les rappels (classique 1 h avant et rappel du matin 07:00) partagent la même
 // validation avant envoi et le même traitement du numéro du patient.
 const isReminderType = (type) =>
   type === REMINDER_NOTIFICATION_TYPE || type === MORNING_REMINDER_NOTIFICATION_TYPE;

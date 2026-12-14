@@ -65,7 +65,7 @@ export const KineProgressPage: React.FC = () => {
         if (!mounted) return;
         const mapped = list.map((patient: any) => ({
           id: patient._id || patient.id,
-          name: `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || patient.email || 'Patient',
+          name: `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || patient?.email || 'Patient',
         }));
         setPatients(mapped);
       } catch (error) {

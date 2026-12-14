@@ -29,32 +29,54 @@ const temporaryAssignmentRoutes = require('./routes/temporaryAssignments');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const { verifyTwilioCredentials } = require('./services/whatsappService');
 const { startReservationWatcher } = require('./services/reservationWatcher');
-const ensureDefaultAdminAccount = async () => {
+const ensureDefaultAccounts = async () => {
   try {
     const User = require('./models/User');
-    const adminEmail = (process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com').toLowerCase();
-    const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
-    const adminPhone = process.env.DEFAULT_ADMIN_PHONE || '+212000000000';
+    const demoAccounts = [
+      {
+        firstName: 'Admin',
+        lastName: 'KinéCare',
+        email: (process.env.DEFAULT_ADMIN_EMAIL || 'admin@kinecare.com').toLowerCase(),
+        password: process.env.DEFAULT_ADMIN_PASSWORD || 'admin123',
+        role: 'admin',
+        phone: process.env.DEFAULT_ADMIN_PHONE || '+212000000000'
+      },
+      {
+        firstName: 'Ahmed',
+        lastName: 'Benali',
+        email: 'ahmed@kinecare.com',
+        password: 'kine123',
+        role: 'kine',
+        specialization: 'Kinésithérapie générale',
+        commissionRate: 10
+      },
+      {
+        firstName: 'Fatima',
+        lastName: 'Alaoui',
+        email: 'fatima@example.com',
+        password: 'patient123',
+        role: 'patient'
+      },
+      {
+        firstName: 'Karim',
+        lastName: 'Berrada',
+        email: 'doctor@kinecare.com',
+        password: 'doctor123',
+        role: 'doctor'
+      }
+    ];
 
-    const existingAdmin = await User.findOne({ email: adminEmail });
-    if (existingAdmin) {
-      console.log(`ℹ️  Admin account present (${adminEmail})`);
-      return;
+    for (const account of demoAccounts) {
+      const existing = await User.findOne({ email: account.email });
+      if (existing) {
+        console.log(`ℹ️  Account present (${account.email})`);
+        continue;
+      }
+      await new User({ ...account, demoPassword: account.password }).save();
+      console.log(`✅ Default account created (${account.email})`);
     }
-
-    const admin = new User({
-      firstName: 'Admin',
-      lastName: 'KinéCare',
-      email: adminEmail,
-      password: adminPassword,
-      role: 'admin',
-      phone: adminPhone
-    });
-
-    await admin.save();
-    console.log(`✅ Default admin account created (${adminEmail})`);
   } catch (error) {
-    console.error('⚠️  Unable to ensure default admin account:', error.message || error);
+    console.error('⚠️  Unable to ensure default accounts:', error.message || error);
   }
 };
 
@@ -100,7 +122,18 @@ if (process.env.NODE_ENV !== 'production') {
 
 // CORS configuration
 app.use(cors({
-  origin: ['http://154.146.250.249:4000', 'http://localhost:4000', 'http://127.0.0.1:4000'],
+  origin: [
+    'http://154.146.250.249:4000',
+    'http://localhost:4000',
+    'http://127.0.0.1:4000',
+    'http://154.146.250.249:4001',
+    'http://localhost:4001',
+    'http://127.0.0.1:4001',
+    // Origins des applications mobiles (Capacitor)
+    'http://localhost',
+    'https://localhost',
+    'capacitor://localhost'
+  ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
@@ -142,7 +175,7 @@ async function connectDatabase() {
 
     console.log('✅ MongoDB connected successfully');
     console.log('ℹ️  Connected to persistent MongoDB instance');
-    await ensureDefaultAdminAccount();
+    await ensureDefaultAccounts();
   } catch (error) {
     console.error('❌ MongoDB connection error:', error.message);
     throw error;

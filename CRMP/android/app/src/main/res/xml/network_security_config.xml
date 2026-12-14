@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates android="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config>
+        <domain-permit>154.146.250.249</domain-permit>
+    </domain-config>
+</network-security-config>

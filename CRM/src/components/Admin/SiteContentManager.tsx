@@ -431,7 +431,7 @@ export const SiteContentManager: React.FC = () => {
                 </label>
                 <input
                   type="email"
-                  value={settings.contact.email}
+                  value={settings?.contact?.email || ''}
                   onChange={(e) => setSettings({ 
                     ...settings, 
                     contact: { ...settings.contact, email: e.target.value }

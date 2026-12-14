@@ -327,7 +327,7 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     id: patient?._id || patient?.id || '',
     firstName: patient?.firstName || 'Patient',
     lastName: patient?.lastName || '',
-    email: patient?.email,
+    email: patient?.email || '',
   });
 
   const mapSessionRecord = (record: any): SessionBilanRecord => ({
@@ -573,7 +573,7 @@ export const BilanManagement: React.FC<{ context: 'admin' | 'kine' }> = ({ conte
     const map = new Map<string, string>();
     patients.forEach((patient) => {
       const display = `${patient.firstName} ${patient.lastName}`.trim();
-      map.set(patient.id, display || patient.email || 'Patient');
+      map.set(patient.id, display || patient?.email || 'Patient');
     });
     return map;
   }, [patients]);

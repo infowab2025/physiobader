@@ -108,7 +108,7 @@ export const KineTracking: React.FC = () => {
   const filteredKines = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return rows.filter((kine) => {
-      const matchesSearch = !term || kine.name.toLowerCase().includes(term) || kine.email.toLowerCase().includes(term);
+      const matchesSearch = !term || kine.name.toLowerCase().includes(term) || kine?.email?.toLowerCase().includes(term || '');
       const matchesStatus = statusFilter === 'all' || kine.status === statusFilter;
       return matchesSearch && matchesStatus;
     });

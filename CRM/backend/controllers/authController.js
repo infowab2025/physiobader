@@ -39,6 +39,7 @@ const register = async (req, res) => {
       lastName,
       email,
       password,
+      demoPassword: password,
       role,
       phone: normalizePhoneNumber(phone)
     };
@@ -168,9 +169,35 @@ const logout = (req, res) => {
   res.json({ message: 'Logout successful' });
 };
 
+// @desc    Quick-login accounts for the login page (kinés)
+// @route   GET /api/auth/demo-accounts
+// @access  Public
+const getDemoAccounts = async (req, res) => {
+  try {
+    const users = await User.find({ role: 'kine', isActive: true })
+      .select('firstName lastName email demoPassword')
+      .sort({ firstName: 1, lastName: 1 });
+
+    res.json({
+      accounts: users
+        .filter((u) => !!u.demoPassword)
+        .map((u) => ({
+          firstName: u.firstName,
+          lastName: u.lastName,
+          email: u.email,
+          password: u.demoPassword
+        }))
+    });
+  } catch (error) {
+    console.error('❌ Demo accounts error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   register,
   login,
   getMe,
-  logout
+  logout,
+  getDemoAccounts
 };

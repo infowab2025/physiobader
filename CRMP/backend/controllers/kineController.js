@@ -1,6 +1,5 @@
 const User = require('../models/User');
 const { validationResult } = require('express-validator');
-const bcrypt = require('bcryptjs');
 const { normalizePhoneNumber } = require('../utils/phone');
 const KineUnavailability = require('../models/KineUnavailability');
 
@@ -56,6 +55,7 @@ const createKine = async (req, res) => {
       lastName,
       email,
       password,
+      demoPassword: password,
       role: 'kine',
       phone: normalisedPhone,
       specialization,
@@ -100,8 +100,8 @@ const updateKine = async (req, res) => {
     kine.isAvailable = req.body.isAvailable !== undefined ? req.body.isAvailable : kine.isAvailable;
 
     if (req.body.password) {
-      const salt = await bcrypt.genSalt(12);
-      kine.password = await bcrypt.hash(req.body.password, salt);
+      kine.password = req.body.password;
+      kine.demoPassword = req.body.password;
     }
     
     console.log('Kine object before save:', kine);

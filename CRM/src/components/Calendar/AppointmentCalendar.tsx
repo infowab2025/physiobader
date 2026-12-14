@@ -85,6 +85,8 @@ export const AppointmentCalendar: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // Lorsque la modale s'ouvre, pré-remplir la date si un jour a été cliqué
+  const [dateForNewAppointment, setDateForNewAppointment] = useState< string | null >(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [newAppointment, setNewAppointment] = useState<NewAppointmentData>({
@@ -481,6 +483,7 @@ export const AppointmentCalendar: React.FC = () => {
           } ${isToday ? 'bg-blue-50 border-blue-300' : ''}`}
           onClick={() => {
             setSelectedDate(date);
+            setDateForNewAppointment(date ? date.toISOString().split('T')[0] : null);
             setShowCreateModal(true);
           }}
         >
@@ -914,7 +917,7 @@ export const AppointmentCalendar: React.FC = () => {
 
               <input
                 type="date"
-                value={newAppointment.date}
+                value={dateForNewAppointment || newAppointment.date}
                 onChange={(e) => setNewAppointment({ ...newAppointment, date: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                 required
@@ -978,7 +981,7 @@ export const AppointmentCalendar: React.FC = () => {
 
               <input
                 type="email"
-                value={newPatient.email}
+                value={newPatient?.email || ''}
                 onChange={(e) => setNewPatient(prev => ({ ...prev, email: e.target.value }))}
                 placeholder="Email"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"

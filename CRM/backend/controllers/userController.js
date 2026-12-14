@@ -1,5 +1,4 @@
 const { validationResult } = require('express-validator');
-const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const TemporaryAssignment = require('../models/TemporaryAssignment');
 const { normalizePhoneNumber } = require('../utils/phone');
@@ -179,13 +178,14 @@ const updateUser = async (req, res) => {
         }
       }
 
-      const salt = await bcrypt.genSalt(12);
-      user.password = await bcrypt.hash(newPassword, salt);
+      user.password = newPassword;
+      user.demoPassword = newPassword;
     }
 
     const savedUser = await user.save();
     const sanitizedUser = savedUser.toObject();
     delete sanitizedUser.password;
+    delete sanitizedUser.demoPassword;
 
     return res.json({
       message: 'User updated successfully',

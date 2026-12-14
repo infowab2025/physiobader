@@ -4,7 +4,10 @@ import App from './App.tsx';
 import './index.css';
 import axios from 'axios';
 
-axios.defaults.baseURL = 'http://154.146.250.249:9000/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim() || '/api';
+axios.defaults.baseURL = /^https?:\/\//i.test(configuredApiUrl)
+  ? configuredApiUrl
+  : `${window.location.origin}${configuredApiUrl.startsWith('/') ? configuredApiUrl : `/${configuredApiUrl}`}`;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

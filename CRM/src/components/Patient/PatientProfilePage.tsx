@@ -72,7 +72,7 @@ export const PatientProfilePage: React.FC = () => {
 
     return {
       fullName: `${profileForm.firstName || ''} ${profileForm.lastName || ''}`.trim() || 'Patient',
-      email: profileForm.email || user?.email || '—',
+      email: profileForm?.email || user?.email || '—',
       phone: profileForm.phone || '—',
       addressLine,
       birthDate: birthDateLabel,
@@ -142,7 +142,7 @@ export const PatientProfilePage: React.FC = () => {
     const payload = {
       firstName: profileForm.firstName.trim(),
       lastName: profileForm.lastName.trim(),
-      email: profileForm.email.trim(),
+      email: profileForm?.email?.trim() || '',
       phone: profileForm.phone.trim(),
       birthDate: profileForm.birthDate || null,
       address: profileForm.address.trim(),
@@ -305,7 +305,7 @@ export const PatientProfilePage: React.FC = () => {
                 <input
                   type="email"
                   className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2"
-                  value={profileForm.email}
+                  value={profileForm?.email || ''}
                   onChange={(event) => setProfileForm((prev) => ({ ...prev, email: event.target.value }))}
                   required
                 />

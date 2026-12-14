@@ -195,7 +195,7 @@ export const KinePatientList: React.FC = () => {
   const filteredPatients = patients.filter(patient =>
     patient.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     patient.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.email.toLowerCase().includes(searchTerm.toLowerCase())
+    patient?.email?.toLowerCase().includes(searchTerm?.toLowerCase() || '')
   );
 
   return (
@@ -306,7 +306,7 @@ export const KinePatientList: React.FC = () => {
                                                     )}
                                                     <div className="flex items-center text-sm text-secondary-600">
                                                       <Mail className="w-4 h-4 mr-2" />
-                                                      {patient.email}
+                                                      {patient?.email || ''}
                                                     </div>
                                                     {patient.phone && (
                                                       <div className="flex items-center text-sm text-secondary-600">

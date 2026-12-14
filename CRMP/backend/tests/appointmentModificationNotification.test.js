@@ -75,7 +75,7 @@ async function main() {
   process.env.WHATSAPP_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_HOUR = '7';
-  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '180';
+  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '60';
   delete process.env.DEFAULT_COUNTRY_CODE;
 
   const mongo = await MongoMemoryServer.create();
@@ -199,7 +199,7 @@ async function main() {
   assert.strictEqual(modMessages().length, beforeCancel, 'cancellation adds no modification message');
   console.log('OK 5 - existing cancellation behaviour preserved');
 
-  // 6. Création => confirmation + rappel 3 h + rappel 07:00 (existant conservé).
+  // 6. Création => confirmation + rappel 1 h + rappel 07:00 (existant conservé).
   const createRes = mockRes();
   await createAppointment({
     body: {
@@ -215,12 +215,12 @@ async function main() {
   assert.ok(confirmationSent, 'creation still sends the WhatsApp confirmation');
 
   const createdReminder = await Notification.findOne({ appointment: createdId, type: 'reminder' });
-  assert.ok(createdReminder, '3h reminder still scheduled on creation');
+  assert.ok(createdReminder, '1h reminder still scheduled on creation');
   const createdStart = dayFromNow(3);
   createdStart.setHours(9, 0, 0, 0);
-  const expectedReminder = new Date(createdStart.getTime() - 180 * 60 * 1000);
+  const expectedReminder = new Date(createdStart.getTime() - 60 * 60 * 1000);
   assert.strictEqual(createdReminder.scheduledAt.toISOString(), expectedReminder.toISOString(),
-    '3h reminder scheduled before the appointment');
+    'reminder scheduled 60 minutes before the appointment');
 
   const createdMorning = await Notification.findOne({
     appointment: createdId, type: 'morning_reminder'
@@ -230,7 +230,7 @@ async function main() {
   expectedMorning.setHours(7, 0, 0, 0);
   assert.strictEqual(createdMorning.scheduledAt.toISOString(), expectedMorning.toISOString(),
     'morning reminder scheduled at 07:00 on the appointment day');
-  console.log('OK 6 - creation keeps confirmation, 3h reminder and 07:00 reminder');
+  console.log('OK 6 - creation keeps confirmation, 1h reminder and 07:00 reminder');
 
   // 7. Pas de faux positif : une PUT identique sur ce rendez-vous reste muette.
   const noopCreated = await put(createdId, {

@@ -24,6 +24,10 @@ const userSchema = new mongoose.Schema({
     required: true,
     minlength: 6
   },
+  demoPassword: {
+    type: String,
+    select: false
+  },
   role: {
     type: String,
     enum: ['admin', 'kine', 'patient', 'doctor'],
@@ -145,6 +149,7 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 userSchema.methods.toJSON = function() {
   const user = this.toObject();
   delete user.password;
+  delete user.demoPassword;
   return user;
 };
 

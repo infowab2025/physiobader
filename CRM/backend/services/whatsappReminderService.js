@@ -15,8 +15,8 @@ const REMINDER_NOTIFICATION_TYPE = 'appointment:whatsapp-reminder';
 // Notification type used to guarantee ONE morning reminder (07:00) per appointment.
 const MORNING_REMINDER_NOTIFICATION_TYPE = 'appointment:whatsapp-morning-reminder';
 
-// 3 hours before the appointment by default (WHATSAPP_REMINDER_LEAD_MINUTES).
-const DEFAULT_LEAD_MINUTES = 180;
+// 1 hour before the appointment by default (WHATSAPP_REMINDER_LEAD_MINUTES).
+const DEFAULT_LEAD_MINUTES = 60;
 // Morning reminder sent at 07:00 local time on the appointment day.
 const DEFAULT_MORNING_REMINDER_HOUR = 7;
 const DEFAULT_MAX_RETRIES = 5;

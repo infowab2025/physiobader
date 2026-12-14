@@ -465,7 +465,7 @@ export const AppointmentManagement: React.FC = () => {
                             {appointment.patient.firstName} {appointment.patient.lastName}
                           </div>
                           <div className="text-xs text-gray-500">
-                            {appointment.patient.email}
+                            {appointment?.patient?.email || ''}
                           </div>
                         </div>
                       </div>
@@ -828,7 +828,7 @@ export const AppointmentManagement: React.FC = () => {
                     <p className="font-medium">{selectedAppointment.patient.firstName} {selectedAppointment.patient.lastName}</p>
                     <div className="flex items-center text-sm text-gray-600 mt-1">
                       <Mail className="w-4 h-4 mr-1" />
-                      {selectedAppointment.patient.email}
+                      {selectedAppointment?.patient?.email || ''}
                     </div>
                     {selectedAppointment.patient.phone && (
                       <div className="flex items-center text-sm text-gray-600 mt-1">

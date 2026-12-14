@@ -290,7 +290,7 @@ export const PatientManagement: React.FC = () => {
   const filteredPatients = patients.filter(patient =>
     patient.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     patient.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.email.toLowerCase().includes(searchTerm.toLowerCase())
+    patient?.email?.toLowerCase().includes(searchTerm?.toLowerCase() || '')
   );
 
   const patientSuggestions = useMemo<SearchSuggestion[]>(() => {
@@ -433,7 +433,7 @@ export const PatientManagement: React.FC = () => {
                   )}
                   <div className="flex items-center text-sm text-secondary-600">
                     <Mail className="w-4 h-4 mr-2" />
-                    {patient.email}
+                    {patient?.email}
                   </div>
                   {patient.phone && (
                     <div className="flex items-center text-sm text-secondary-600">
@@ -690,7 +690,7 @@ export const PatientManagement: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div className="p-3 bg-gray-50 rounded-lg">
                   <label className="block text-xs text-gray-500">Email</label>
-                  <p className="font-medium text-secondary-800">{viewingPatient.email}</p>
+                  <p className="font-medium text-secondary-800">{viewingPatient?.email}</p>
                 </div>
                 <div className="p-3 bg-gray-50 rounded-lg">
                   <label className="block text-xs text-gray-500">Téléphone</label>

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">kine-clinic-app</string>
-    <string name="title_activity_main">kine-clinic-app</string>
-    <string name="package_name">com.example.app</string>
-    <string name="custom_url_scheme">com.example.app</string>
+    <string name="app_name">Physiobader CRM</string>
+    <string name="title_activity_main">Physiobader CRM</string>
+    <string name="package_name">ma.physiobader.kinecare.crm</string>
+    <string name="custom_url_scheme">ma.physiobader.kinecare.crm</string>
 </resources>

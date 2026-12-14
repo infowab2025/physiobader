@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, apiClient } from '../contexts/AuthContext';
 import { User, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import logo from '../public/imagephysio.png';
 
@@ -10,11 +10,32 @@ interface LoginForm {
   password: string;
 }
 
+interface QuickAccount {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+}
+
 export const Login: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [kineAccounts, setKineAccounts] = useState<QuickAccount[]>([]);
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .get('/auth/demo-accounts')
+      .then((res) => {
+        if (!cancelled) setKineAccounts(res.data?.accounts || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   
   const {
     register,
@@ -234,6 +255,30 @@ export const Login: React.FC = () => {
             <p className="text-xs text-center text-secondary-400 mt-3">
               Cliquez sur un rôle pour remplir automatiquement les champs
             </p>
+
+            {kineAccounts.length > 0 && (
+              <>
+                <p className="text-xs text-center text-secondary-500 mt-5 mb-3 font-medium">
+                  Connexion rapide — tous les kinés inscrits
+                </p>
+                <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                  {kineAccounts.map((kine) => (
+                    <button
+                      key={kine.email}
+                      type="button"
+                      onClick={() => {
+                        setValue('email', kine.email);
+                        setValue('password', kine.password);
+                      }}
+                      className="p-2.5 bg-green-50 text-green-700 rounded-lg border border-green-200 hover:bg-green-100 transition-colors text-xs font-medium text-left"
+                    >
+                      <div className="font-semibold truncate">{kine.firstName} {kine.lastName}</div>
+                      <div className="text-green-600 truncate text-[11px]">{kine.email}</div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
 

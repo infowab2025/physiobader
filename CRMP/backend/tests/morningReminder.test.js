@@ -68,7 +68,7 @@ async function main() {
   process.env.WHATSAPP_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_HOUR = '7';
-  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '180';
+  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '60';
   delete process.env.DEFAULT_COUNTRY_CODE;
 
   const mongo = await MongoMemoryServer.create();
@@ -201,21 +201,21 @@ async function main() {
   assert.strictEqual(morningMessages().length, 1, 'morning message count still unchanged');
   console.log('OK 7 - deleted appointment sends nothing');
 
-  // 8. Existant conservé : le rappel classique (3 h avant) fonctionne toujours.
+  // 8. Existant conservé : le rappel classique (1 h avant) fonctionne toujours.
   const legacyReminder = await ensureReminderNotification(await populate(legacy));
-  assert.ok(legacyReminder, '3h reminder still scheduled');
+  assert.ok(legacyReminder, '1h reminder still scheduled');
   assert.strictEqual(legacyReminder.type, REMINDER_NOTIFICATION_TYPE);
   const legacyStart = dayFromNow(2);
   legacyStart.setHours(10, 0, 0, 0);
-  const expectedLegacy = new Date(legacyStart.getTime() - 180 * 60 * 1000);
+  const expectedLegacy = new Date(legacyStart.getTime() - 60 * 60 * 1000);
   assert.strictEqual(legacyReminder.scheduledAt.toISOString(), expectedLegacy.toISOString(),
-    '3h reminder scheduled 180 minutes before the appointment');
+    'reminder scheduled 60 minutes before the appointment');
   legacyReminder.scheduledAt = new Date(Date.now() - 1000);
   await legacyReminder.save();
   await processPendingNotifications();
   assert.ok(sentPayloads.some((payload) => String(payload.text).includes('Rappel : votre rendez-vous')),
-    'existing 3h reminder message still sent');
-  console.log('OK 8 - existing 3h reminder preserved');
+    'existing 1h reminder message still sent');
+  console.log('OK 8 - existing 1h reminder preserved');
 
   // 9. Traitement automatique côté backend (sans ouverture de l'application).
   const schedulerSource = fs.readFileSync(

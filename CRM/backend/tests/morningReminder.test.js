@@ -57,7 +57,7 @@ async function main() {
   process.env.WHATSAPP_REMINDER_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_ENABLED = 'true';
   process.env.WHATSAPP_MORNING_REMINDER_HOUR = '7';
-  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '180';
+  process.env.WHATSAPP_REMINDER_LEAD_MINUTES = '60';
   delete process.env.DEFAULT_COUNTRY_CODE;
 
   const mongo = await MongoMemoryServer.create();
@@ -145,24 +145,24 @@ async function main() {
   assert.strictEqual(await morningCount(dueToday._id), 1, 'still exactly one notification');
   console.log('OK 3 - single reminder per appointment (deduplicated)');
 
-  // 4. Existant conservé : le rappel classique (3h avant) fonctionne toujours.
+  // 4. Existant conservé : le rappel classique (1 h avant) fonctionne toujours.
   const laterStart = new Date(Date.now() + 45 * 60 * 1000);
   const soon = await mkAppointment(
     new Date(laterStart),
     `${pad(laterStart.getHours())}:${pad(laterStart.getMinutes())}`
   );
   const legacyCycle = await reminders.sendDueWhatsAppReminders();
-  assert.ok(legacyCycle.sent >= 1, 'existing 3h reminder still sends');
+  assert.ok(legacyCycle.sent >= 1, 'existing 1h reminder still sends');
   const legacyStored = await waitUntil(async () =>
     (await Notification.findOne({
       appointment: soon._id,
       type: reminders.REMINDER_NOTIFICATION_TYPE,
       status: 'sent'
     })) !== null);
-  assert.ok(legacyStored, '3h reminder notification still stored');
+  assert.ok(legacyStored, '1h reminder notification still stored');
   assert.ok(sentPayloads.some((payload) => payload.text.includes('Rappel : votre rendez-vous')),
-    '3h reminder message still sent');
-  console.log('OK 4 - existing 3h reminder preserved');
+    '1h reminder message still sent');
+  console.log('OK 4 - existing 1h reminder preserved');
 
   // 5. Traitement automatique backend : le scheduler déclenche le rappel du matin.
   const schedulerSource = fs.readFileSync(
