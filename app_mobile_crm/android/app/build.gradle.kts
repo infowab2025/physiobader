@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.app_mobile_crmp"
+    namespace = "com.example.app_mobile_crm"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "25.1.8937393"
 
@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.app_mobile_crmp"
+        applicationId = "com.example.app_mobile_crm"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

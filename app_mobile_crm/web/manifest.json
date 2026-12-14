@@ -1,6 +1,6 @@
 {
-    "name": "app_mobile_crmp",
-    "short_name": "app_mobile_crmp",
+    "name": "app_mobile_crm",
+    "short_name": "app_mobile_crm",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

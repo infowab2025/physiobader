@@ -1,5 +1,5 @@
-name: app_mobile_crmp
-description: "A new Flutter project."
+name: app_mobile_crm
+description: "Physiobader"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -25,7 +25,7 @@ flutter:
 
 # Configuration des icônes (doit être au niveau racine, après flutter:)
 flutter_launcher_icons:
-  android: "launcher_icon"
+  android: "launcher_icon2"
   ios: true
   image_path: "assets/images/logo.png"
   min_sdk_android: 21

@@ -5,7 +5,7 @@
     <application
         android:label="physiobader"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon"
+        android:icon="@mipmap/launcher_icon2"
         android:usesCleartextTraffic="true">
         <!-- 2) usesCleartextTraffic="true" ajouté dans la balise <application> -->
 
