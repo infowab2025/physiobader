@@ -1,0 +1,22 @@
+{
+  "project": "builder ios build",
+  "platform": "ios",
+  "github": {
+    "owner": "equipedevneuro",
+    "repo": "physiobader"
+  },
+  "provider": "github",
+  "codemagic": {},
+  "bitrise": {},
+  "ios": {
+    "path": "ios",
+    "bundleId": "com.example.appMobileCrmp"
+  },
+  "flutter": {
+    "version": "3.24.3",
+    "watch": {}
+  },
+  "reactNative": {},
+  "kmp": {},
+  "mobai": {}
+}
