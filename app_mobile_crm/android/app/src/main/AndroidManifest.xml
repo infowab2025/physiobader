@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 1) Permission Internet (à ajouter AVANT <application>) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
-        android:label="app_mobile_crm"
+        android:label="physiobader"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/launcher_icon"
+        android:usesCleartextTraffic="true">
+        <!-- 2) usesCleartextTraffic="true" ajouté dans la balise <application> -->
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
