@@ -10,6 +10,8 @@ on:
     tags:
       - 'ios-build/*'
   workflow_dispatch:
+    push:          # Ajouter temporairement cette ligne
+      branches: [main]
     inputs:
       build_id:
         description: 'Unique build identifier'
